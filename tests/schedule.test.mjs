@@ -75,3 +75,27 @@ test('hyprsunset profile times', () => {
   assert.equal(C.crossed(times, at(23, 0, 24), at(9, 0, 25)), true);
   assert.equal(C.crossed(times, at(6, 0, 22), at(5, 0, 25)), true);
 });
+
+test('a pause rules until it ends, then the slot in force at that moment', () => {
+  const until = at(21, 10).getTime();
+  const during = C.target(settings, at(21, 5), until);
+  assert.match(during.source, /^pause:/);
+  assert.equal(during.brightness, settings.pause.brightness);
+  assert.equal(C.target(settings, at(21, 5, 25, 30), until).source, during.source);
+  assert.equal(C.target(settings, at(21, 10), until).source, 'slot:2026-12-25T21:00');   // empezó a las 20:40
+  assert.equal(C.target(S.withEnabled(settings, false), at(21, 5), until), null);
+  assert.equal(C.target(settings, at(2), until).source, 'slot:2026-12-25T00:00');        // el reloj saltó atrás
+  assert.equal(C.minutesLeft(until, at(21, 9, 25, 30).getTime()), 1);
+});
+
+test('a pause survives in state.json only within the same session', () => {
+  const until = at(21, 10).getTime(), now = at(21).getTime();
+  const applied = { session: 'a', source: 'slot:x', brightness: {} };
+  const raw = C.serializeState(applied, 'a', until);
+  assert.equal(C.parsePause(raw, 'a', now), until);
+  assert.equal(C.parsePause(raw, 'b', now), null);
+  assert.equal(C.parsePause(raw, 'a', until + 1), null);
+  assert.equal(C.parsePause(C.serializeState(applied, 'a', null), 'a', now), null);
+  assert.equal(C.parsePause(C.serializeState(null, 'a', until), 'a', now), until);
+  assert.deepEqual(plain(C.parseState(raw)), applied);
+});

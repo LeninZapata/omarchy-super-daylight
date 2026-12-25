@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - 2026-12-25
+- [new] Pause: use other values for a while (30 minutes by default), then the screen goes to the time in force at that moment.
+- [new] Shortcut to start and end the pause, SUPER + CTRL + ALT + P by default; it is never placed over another one.
+- [new] The pause has its own row in the window (duration, brightness, temperature and shortcut), and the bar icon shows the minutes left.
+
 ## 0.2.1 - 2026-12-25
 - [new] View button on each time (key `v`): shows that brightness and temperature right away, without editing; press Back or Esc to return.
 

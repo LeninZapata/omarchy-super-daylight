@@ -6,6 +6,7 @@
 
 var MAX_SLOTS = 24
 var BRIGHTNESS = [1, 100]
+var MINUTES = [1, 480]
 var TEMPERATURE = [1000, 6500]   // null = sin tinte: hasta 6500 K tiñe en hyprsunset
 
 function defaults() {
@@ -23,7 +24,8 @@ function defaults() {
       { time: "21:00", enabled: true, brightness: 12, temperature: 3500 },
       { time: "22:00", enabled: true, brightness: 5, temperature: 3000 },
       { time: "23:00", enabled: true, brightness: 1, temperature: 2500 }
-    ]
+    ],
+    pause: { minutes: 30, brightness: 30, temperature: null, shortcut: "SUPER + CTRL + ALT + P" }
   }
 }
 
@@ -39,6 +41,16 @@ function slotProblem(slot) {
   if (typeof slot.enabled !== "boolean") return slot.time + ": enabled must be true or false"
   if (!inRange(slot.brightness, BRIGHTNESS)) return slot.time + ": brightness must be 1-100"
   if (slot.temperature !== null && !inRange(slot.temperature, TEMPERATURE)) return slot.time + ": temperature must be 1000-6500 or null"
+  return ""
+}
+
+// Que la combinación sirva como atajo lo mira Binds.js al ponerla: una mala no invalida el resto.
+function pauseProblem(pause) {
+  if (!isObject(pause)) return "pause is not an object"
+  if (!inRange(pause.minutes, MINUTES)) return "pause: minutes must be 1-480"
+  if (!inRange(pause.brightness, BRIGHTNESS)) return "pause: brightness must be 1-100"
+  if (pause.temperature !== null && !inRange(pause.temperature, TEMPERATURE)) return "pause: temperature must be 1000-6500 or null"
+  if (typeof pause.shortcut !== "string") return "pause: shortcut must be text"
   return ""
 }
 
@@ -60,6 +72,9 @@ function parse(raw) {
     if (why) return { settings: null, error: why }
     seen[out.slots[i].time] = true
   }
+  if (isObject(out.pause)) for (key in base.pause) if (out.pause[key] === undefined) out.pause[key] = base.pause[key]
+  var bad = pauseProblem(out.pause)
+  if (bad) return { settings: null, error: bad }
   sortSlots(out.slots)
   return { settings: out, error: "" }
 }
@@ -96,6 +111,20 @@ function withEditedSlot(settings, oldTime, slot) {
   var merged = old || {}
   for (var key in slot) merged[key] = slot[key]
   return withSlot(base, merged)
+}
+
+// Cambia solo los campos de la pausa que traiga `changes`. { settings, error }.
+function withPause(settings, changes) {
+  var next = clone(settings)
+  for (var key in changes) next.pause[key] = changes[key]
+  var why = pauseProblem(next.pause)
+  return why ? { settings: null, error: why } : { settings: next, error: "" }
+}
+
+// −/+ de la ventana: de 5 en 5, cayendo en múltiplos (de 12 sube a 15, no a 17).
+function stepMinutes(v, by) {
+  var next = by > 0 ? Math.floor(v / 5) * 5 + by : Math.ceil(v / 5) * 5 + by
+  return Math.max(5, Math.min(MINUTES[1], next))
 }
 
 // Vuelve la LISTA a la de fábrica; lo demás (encendido, pausa, avisos) no se toca.

@@ -35,11 +35,18 @@ function next(slots, now) {
   return { slot: on[0], start: stamp(now, 1, on[0].time) }
 }
 
-// Lo que la pantalla debería tener. null = no tocarla.
-function target(settings, now) {
+// ¿Sigue la pausa? `until` y `now` en milisegundos. El tope evita una pausa eterna si el reloj salta atrás.
+function paused(until, now) { return typeof until === "number" && until > now && until - now <= 480 * 60000 }
+function minutesLeft(until, now) { return Math.ceil((until - now) / 60000) }
+
+// Lo que la pantalla debería tener. null = no tocarla. La pausa manda sobre el horario, pero solo si
+// hay uno al que volver.
+function target(settings, now, pauseUntil) {
   if (!settings || !settings.enabled) return null
   var c = current(settings.slots, now)
   if (!c) return null
+  if (paused(pauseUntil, now.getTime()))
+    return { source: "pause:" + new Date(pauseUntil).toISOString(), brightness: settings.pause.brightness, temperature: settings.pause.temperature }
   return { source: "slot:" + c.start, brightness: c.slot.brightness, temperature: c.slot.temperature }
 }
 
@@ -62,7 +69,24 @@ function parseState(raw) {
   try {
     var s = JSON.parse(raw)
     if (s && typeof s.session === "string" && typeof s.source === "string"
-        && s.brightness && typeof s.brightness === "object") return s
+        && s.brightness && typeof s.brightness === "object") { delete s.pauseUntil; return s }
+  } catch (e) {}
+  return null
+}
+
+// Lo que se guarda: lo aplicado y el fin de la pausa (hora absoluta: sobrevive a reiniciar el shell).
+function serializeState(applied, session, pauseUntil) {
+  var out = { session: session }
+  for (var key in applied || {}) out[key] = applied[key]
+  if (pauseUntil !== null) { out.session = session; out.pauseUntil = new Date(pauseUntil).toISOString() }
+  return JSON.stringify(out) + "\n"
+}
+
+// Fin de la pausa guardada, en ms; null si no hay o es de otra sesión.
+function parsePause(raw, session, now) {
+  try {
+    var s = JSON.parse(raw), until = Date.parse(s.pauseUntil)
+    if (s.session === session && paused(until, now)) return until
   } catch (e) {}
   return null
 }

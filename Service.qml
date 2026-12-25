@@ -1,9 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Commons as Commons
 import "Settings.js" as Settings
 import "Schedule.js" as Schedule
+import "Binds.js" as Binds
 
 // Servicio del plugin (keepLoaded): cada pocos segundos mira qué horario toca y, solo si algo cambió
 // respecto a lo último que aplicó con éxito, lo lleva a la pantalla (DATOS.md, «Reglas»).
@@ -69,6 +71,7 @@ Item {
     settings = p.settings
     settingsError = p.error
     check()
+    applyShortcut()
   }
 
   function writeSettings(next) {
@@ -76,6 +79,7 @@ Item {
     settingsError = ""
     settingsFile.setText(Settings.serialize(next))
     check()
+    applyShortcut()
   }
 
   FileView {
@@ -83,14 +87,22 @@ Item {
     path: root.foldersReady ? root.runtimeDir + "/state.json" : ""
     atomicWrites: true
     printErrors: false
-    onLoaded: if (!root.stateLoaded) { root.applied = Schedule.parseState(text()); root.stateLoaded = true; root.check() }
+    onLoaded: {
+      if (root.stateLoaded) return
+      root.applied = Schedule.parseState(text())
+      root.pauseUntil = Schedule.parsePause(text(), root.session, Date.now())
+      root.stateLoaded = true
+      root.check()
+    }
     onLoadFailed: if (root.foldersReady && !root.stateLoaded) { root.stateLoaded = true; root.check() }
   }
 
   function saveApplied(next) {
     applied = next
-    stateFile.setText(JSON.stringify(next || {}) + "\n")
+    saveState()
   }
+
+  function saveState() { stateFile.setText(Schedule.serializeState(applied, session, pauseUntil)) }
 
   FileView {
     path: Quickshell.env("HOME") + "/.config/hypr/hyprsunset.conf"
@@ -121,13 +133,20 @@ Item {
     var wiped = lastCheck !== null && applied !== null && Schedule.crossed(resetTimes, lastCheck, to)
     lastCheck = to
     refreshNow(now)
+    // Sin horario al que volver (apagado o ninguna hora encendida) la pausa también acaba.
+    if (pauseUntil !== null && (!current || !Schedule.paused(pauseUntil, now.getTime()))) {
+      pauseUntil = null
+      saveState()
+      log("pause over")
+    }
+    pauseLeft = pauseUntil === null ? 0 : Schedule.minutesLeft(pauseUntil, now.getTime())
 
     if (!settings.enabled) {
       // Apagado: se olvida lo aplicado (al encender se aplica el vigente) y la pantalla no se toca.
       if (applied) saveApplied(null)
       return
     }
-    var goal = Schedule.target(settings, now)
+    var goal = Schedule.target(settings, now, pauseUntil)
     if (!goal) { preview = null; return }
     // Editando (ventana): manda la vista previa. Es un `source` distinto, así que al terminar, o si el
     // shell se cae a mitad, el horario vigente se aplica entero sin nada especial.
@@ -155,6 +174,72 @@ Item {
     if (JSON.stringify(c) !== JSON.stringify(current)) current = c
     if (JSON.stringify(n) !== JSON.stringify(upcoming)) upcoming = n
   }
+
+  // ------------------------------------------------------------------- pausa
+  // Solo guarda cuándo acaba; qué se aplica durante y después lo decide Schedule.target en cada revisión.
+  property var pauseUntil: null           // ms; null = sin pausa
+  property int pauseLeft: 0               // minutos que quedan, para la barra y la ventana
+
+  readonly property string pauseEnd: pauseUntil === null ? "" : Schedule.clock(new Date(pauseUntil))
+
+  // `minutes` 0 = los de los ajustes. false si no se puede (nada a lo que volver).
+  function startPause(minutes) {
+    if (!settings || !stateLoaded || !current) return false
+    pauseUntil = Date.now() + (minutes || settings.pause.minutes) * 60000
+    saveState()
+    check()
+    return true
+  }
+  function endPause() {
+    if (pauseUntil === null) return
+    pauseUntil = null
+    saveState()
+    log("pause ended by hand")
+    check()
+  }
+  function togglePause() {
+    if (pauseUntil !== null) endPause()
+    else if (!startPause(0)) notify(strings.t(settingsError ? "bar.broken" : settings && settings.enabled ? "bar.empty" : "notify.pauseOff"))
+  }
+
+  function notify(message) { Quickshell.execDetached(["notify-send", "-a", strings.t("plugin.name"), strings.t("plugin.name"), message]) }
+
+  // ------------------------------------------------------------------- atajo
+  property string shortcutDone: ""        // la combinación ya puesta
+  property string shortcutProblem: ""     // "" | "invalid" | "noModifier" | "taken"
+  property var takenChords: null          // las de otros; la ventana las mira al elegir una nueva
+
+  function readBinds() { if (!bindsProc.running) bindsProc.running = true }
+  function applyShortcut() { if (settings && settings.pause.shortcut !== shortcutDone) readBinds() }
+
+  Process {
+    id: bindsProc
+    command: ["hyprctl", "binds", "-j"]
+    stdout: StdioCollector { onStreamFinished: root.onBinds(text) }
+  }
+  function onBinds(text) {
+    takenChords = Binds.takenBy(text)
+    if (!takenChords) { bindsRetry.restart(); return }
+    if (!settings || settings.pause.shortcut === shortcutDone) return
+    var wanted = settings.pause.shortcut, why = Binds.problem(wanted, takenChords)
+    if (why !== "" && why !== shortcutProblem) {
+      log("pause shortcut " + wanted + ": " + why)
+      notify(strings.t("notify.shortcut").arg(wanted))
+    }
+    shortcutProblem = why
+    shortcutDone = wanted
+    // Si no se puede poner, se suelta también la anterior: no debe quedar una que la ventana no enseña.
+    Quickshell.execDetached(["hyprctl", "eval", why ? Binds.RELEASE : Binds.bindLua(wanted)])
+  }
+  Timer { id: bindsRetry; interval: 3000; onTriggered: root.readBinds() }
+
+  // Recargar Hyprland borra lo puesto en caliente.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) { if (event && event.name === "configreloaded") reloadTimer.restart() }
+  }
+  Timer { id: reloadTimer; interval: 300; onTriggered: { root.shortcutDone = ""; root.applyShortcut() } }
+  Component.onDestruction: Quickshell.execDetached(["hyprctl", "eval", Binds.RELEASE])
 
   // ----------------------------------------------------- vista previa (ventana)
   // Solo si hay un horario al que volver: con el plugin apagado o sin horas encendidas, al cerrar la
@@ -185,6 +270,12 @@ Item {
     if (!r.error) writeSettings(r.settings)
     return r.error
   }
+  function savePause(changes) {
+    if (!settings) return "file"
+    var why = Binds.problem(changes.shortcut, takenChords)
+    if (why) return why
+    return change(Settings.withPause(settings, changes)) === "ok" ? "" : "file"
+  }
   function toggleSlot(time) {
     if (!settings) return
     for (var i = 0; i < settings.slots.length; i++) {
@@ -201,7 +292,7 @@ Item {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   property bool settingsOpen: false
-  function openSettings() { settingsOpen = true; focusTimer.restart() }
+  function openSettings() { settingsOpen = true; focusTimer.restart(); readBinds() }
   function closeSettings() { settingsOpen = false }
 
   SettingsWindow {
@@ -300,7 +391,7 @@ Item {
 
     function state(): string {
       var now = new Date(), s = root.settings
-      var goal = s ? Schedule.target(s, now) : null
+      var goal = s ? Schedule.target(s, now, root.pauseUntil) : null
       var p = Schedule.pending(root.applied, goal, root.session, root.monitors)
       var upcoming = s && s.enabled ? Schedule.next(s.slots, now) : null
       return JSON.stringify({
@@ -312,6 +403,9 @@ Item {
         next: upcoming ? upcoming.start : null,
         applied: root.applied,
         pending: { temperature: p.temperature, brightness: p.brightness },
+        pause: root.pauseUntil === null ? null : { until: new Date(root.pauseUntil).toISOString(), minutesLeft: root.pauseLeft },
+        pauseSettings: s ? s.pause : null,
+        shortcutProblem: root.shortcutProblem,
         preview: root.preview,
         settingsOpen: root.settingsOpen,
         errors: { temperature: temperatureJob.lastError, brightness: brightnessJob.lastError },
@@ -329,6 +423,14 @@ Item {
       if (!root.settings) return "error: settings not loaded: " + root.settingsError
       return root.change(Settings.withoutSlot(root.settings, time))
     }
+
+    // startPause 2 · 0 = los minutos de los ajustes
+    function startPause(minutes: string): string {
+      if (!/^\d{1,3}$/.test(minutes) || Number(minutes) > 480) return "error: minutes must be 0-480"
+      return root.startPause(Number(minutes)) ? "ok" : "error: nothing to return to"
+    }
+    function endPause(): string { root.endPause(); return "ok" }
+    function togglePause(): string { root.togglePause(); return root.pauseUntil === null ? "off" : "on" }
 
     function openSettings(): string { root.openSettings(); return "ok" }
     function closeSettings(): string { root.closeSettings(); return "ok" }

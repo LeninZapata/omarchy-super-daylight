@@ -1,9 +1,11 @@
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Settings.js" as Settings
+import "Binds.js" as Binds
 
 // Ventana de ajustes (M4): la lista de horarios y, en la misma fila, el editor de uno (maqueta: REF-5).
 // No guarda nada por su cuenta: cada cambio va al servicio, que valida y escribe settings.json.
@@ -41,6 +43,8 @@ FloatingWindow {
   readonly property var slots: settings ? settings.slots : []
   readonly property bool on: settings !== null && settings.enabled
   readonly property string nowTime: service && service.current ? service.current.slot.time : ""
+  readonly property var pause: settings ? settings.pause : null
+  readonly property bool paused: service !== null && service.pauseUntil !== null
   readonly property bool canPreview: service !== null && service.canPreview
 
   function t(key) { return strings ? strings.t(key) : key }
@@ -55,21 +59,22 @@ FloatingWindow {
   }
 
   // ----------------------------------------------------------------- cursor
-  // Lo que se recorre con ↑/↓: los tres controles de arriba y luego los horarios.
-  readonly property var stops: ["on", "factory", "new"].concat(slots.map(function(s) { return s.time }))
+  // Lo que se recorre con ↑/↓: los controles de arriba, la pausa y luego los horarios.
+  readonly property var stops: ["on", "factory", "new", "pause"].concat(slots.map(function(s) { return s.time }))
   property string cursor: ""
   property string armed: ""               // «factory» o la hora que espera confirmación
   onCursorChanged: armed = ""
 
   function moveCursor(step) {
     var i = stops.indexOf(cursor)
-    cursor = stops[Math.max(0, Math.min(stops.length - 1, (i < 0 ? 3 : i + step)))]
+    cursor = stops[Math.max(0, Math.min(stops.length - 1, (i < 0 ? 4 : i + step)))]
   }
 
   function activate(edit) {
     if (cursor === "on") service.turnOn(!on)
     else if (cursor === "factory") pressFactory()
     else if (cursor === "new") startEdit("")
+    else if (cursor === "pause" && !edit) service.togglePause()
     else if (cursor !== "") { if (edit) startEdit(cursor); else service.toggleSlot(cursor) }
   }
 
@@ -118,14 +123,14 @@ FloatingWindow {
 
   // ----------------------------------------------------------------- edición
   property var draft: null                // null = no se edita
-  property string editing: ""             // la hora que tenía; "" con draft = horario nuevo
+  property string editing: ""             // la hora que tenía o «pause»; "" con draft = horario nuevo
   property string draftError: ""
-  readonly property var fields: ["time", "brightness", "temperature"]
+  readonly property var fields: editing === "pause" ? ["minutes", "brightness", "temperature", "shortcut"] : ["time", "brightness", "temperature"]
   property string field: "brightness"
 
   function startEdit(time) {
     if (!settings) return
-    var from = slotAt(time)
+    var from = time === "pause" ? pause : slotAt(time)
     if (!from) {
       // Nuevo: parte de lo que se ve ahora, así nada salta al abrirlo.
       var base = service.current ? service.current.slot : Settings.defaults().slots[3]
@@ -135,8 +140,8 @@ FloatingWindow {
     viewing = ""                          // sin endPreview: el borrador la sustituye y no hay parpadeo
     draftError = ""
     editing = time
-    field = time === "" ? "time" : "brightness"
-    draft = { time: from.time, enabled: from.enabled, brightness: from.brightness, temperature: from.temperature }
+    field = time === "" ? "time" : time === "pause" ? "minutes" : "brightness"
+    draft = JSON.parse(JSON.stringify(from))
     preview()
     if (time === "") list.contentY = 0
     keys.forceActiveFocus()
@@ -151,9 +156,26 @@ FloatingWindow {
     draft = next
     draftError = ""
     armed = ""
-    if (key !== "time") preview()
+    if (key === "brightness" || key === "temperature") preview()
   }
   function shiftDraft(minutes) { if (draft) setDraft("time", Settings.shiftTime(draft.time, minutes)) }
+
+  function stepDraftMinutes(by) { if (draft) setDraft("minutes", Settings.stepMinutes(draft.minutes, by)) }
+
+  // Cambiar el atajo: la próxima combinación pulsada va al borrador, si sirve.
+  property bool capturing: false
+  function capture() { draftError = ""; field = "shortcut"; capturing = true; service.readBinds(); keys.forceActiveFocus() }
+  function shortcutError(why, chord) { return t("editor.error." + why).arg(chord) }
+  function captured(event) {
+    var chord = Binds.chordFromEvent(event)
+    if (chord === "") return                // solo modificadores todavía
+    capturing = false
+    var why = Binds.problem(chord, service.takenChords)
+    if (why) draftError = shortcutError(why, chord)
+    else setDraft("shortcut", chord)
+  }
+  // Sin esto Hyprland se quedaría la combinación si ya es un atajo suyo, y además la ejecutaría.
+  ShortcutInhibitor { window: win; enabled: win.capturing }
 
   // «Sin tinte» recuerda la temperatura que había para poder volver a ella.
   property int lastKelvin: 4000
@@ -165,25 +187,29 @@ FloatingWindow {
 
   function changeField(dir, big) {
     if (field === "time") shiftDraft(dir * (big ? 60 : 5))
+    else if (field === "minutes") stepDraftMinutes(dir * (big ? 30 : 5))
+    else if (field === "shortcut") return
     else if (field === "brightness") setDraft("brightness", Settings.clampBrightness(draft.brightness + dir * (big ? 10 : 1)))
     else setDraft("temperature", Settings.clampTemperature((draft.temperature === null ? 6500 : draft.temperature) + dir * (big ? 500 : 100)))
   }
 
   function saveEdit() {
     if (!draft) return
-    var why = service.saveSlot(editing, draft)
+    var isPause = editing === "pause", why = isPause ? service.savePause(draft) : service.saveSlot(editing, draft)
+    if (why && isPause && why !== "file") { draftError = shortcutError(why, draft.shortcut); return }
     if (why) {
       draftError = why === "repeated" ? t("editor.error.repeated").arg(draft.time)
         : why === "full" ? t("editor.error.full").arg(Settings.MAX_SLOTS) : t("editor.error.file")
       return
     }
-    cursor = draft.time
+    cursor = isPause ? "pause" : draft.time
     cancelEdit()
   }
 
   // Cierra el editor; el servicio devuelve la pantalla a lo que toca ahora.
   function cancelEdit() {
     draft = null
+    capturing = false
     editing = ""
     draftError = ""
     armed = ""
@@ -193,7 +219,7 @@ FloatingWindow {
   }
 
   onVisibleChanged: {
-    if (!visible) { draft = null; editing = ""; armed = ""; viewing = ""; return }
+    if (!visible) { draft = null; capturing = false; editing = ""; armed = ""; viewing = ""; return }
     cursor = nowTime
     Qt.callLater(function() { keys.forceActiveFocus() })
   }
@@ -206,17 +232,20 @@ FloatingWindow {
     font.pixelSize: Style.font.body
   }
 
-  // Un horario: la fila y, si se está editando, sus controles debajo.
+  // Un horario, o la pausa (isPause): la fila y, si se está editando, sus controles debajo.
   component SlotCard: BorderSurface {
     id: card
     property var slot: ({ time: "", enabled: true, brightness: 1, temperature: null })
     // Check y SlotEditor tienen su propia propiedad `win`: dentro de ellos `win` no es esta ventana.
     readonly property var host: win
     property bool fresh: false            // horario nuevo, aún sin guardar
-    readonly property bool open: win.draft !== null && (fresh ? win.editing === "" : win.editing === slot.time)
-    readonly property bool viewed: !fresh && win.viewing !== "" && win.viewing === slot.time
-    readonly property bool isNow: !fresh && slot.time === win.nowTime
-    readonly property bool hasCursor: !fresh && win.draft === null && win.cursor === slot.time
+    property bool isPause: false
+    readonly property string key: isPause ? "pause" : slot.time || ""
+    readonly property bool lit: isPause ? win.canPreview : shown.enabled === true && win.on
+    readonly property bool open: win.draft !== null && (fresh ? win.editing === "" : win.editing === key)
+    readonly property bool viewed: !fresh && win.viewing !== "" && win.viewing === key
+    readonly property bool isNow: !fresh && !isPause && slot.time === win.nowTime
+    readonly property bool hasCursor: !fresh && win.draft === null && win.cursor === key
     readonly property var shown: open ? win.draft : slot
     readonly property int pad: Style.spacing.rowPaddingX
 
@@ -230,7 +259,7 @@ FloatingWindow {
     onHasCursorChanged: if (hasCursor) Qt.callLater(reveal)
     onOpenChanged: if (open) Qt.callLater(reveal)
     function reveal() {
-      if (!list || !card.parent) return   // llega tarde: la lista ya se volvió a crear
+      if (!list || !card.parent || card.isPause) return   // llega tarde: la lista ya se volvió a crear
       var y = card.mapToItem(list.contentItem, 0, 0).y, maxY = Math.max(0, list.contentHeight - list.height)
       if (y < list.contentY) list.contentY = Math.max(0, y - Style.space(6))
       else if (y + card.height > list.contentY + list.height) list.contentY = Math.min(maxY, y + card.height - list.height + Style.space(6))
@@ -242,7 +271,7 @@ FloatingWindow {
       color: "transparent"
       border.width: Math.max(2, Style.normalBorderWidth * 2)
       border.color: win.accent
-      visible: card.hasCursor || card.open
+      visible: card.hasCursor || card.open || (card.isPause && win.paused)
     }
 
     Item {
@@ -255,17 +284,24 @@ FloatingWindow {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(14)
 
+        Item {
+          visible: card.isPause
+          width: Style.space(20); height: width
+          anchors.verticalCenter: parent.verticalCenter
+          Words { anchors.centerIn: parent; text: "\u{F03E4}"; font.pixelSize: Style.font.subtitle }
+        }
         Check {
+          visible: !card.isPause
           anchors.verticalCenter: parent.verticalCenter
           win: card.host
-          on: card.shown.enabled
+          on: card.shown.enabled === true
           onToggled: if (card.open) win.setDraft("enabled", !win.draft.enabled); else win.service.toggleSlot(card.slot.time)
         }
         Row {
           anchors.verticalCenter: parent.verticalCenter
           spacing: Style.space(14)
-          opacity: card.shown.enabled && win.on ? 1 : 0.45
-          Words { width: Style.space(58); text: card.shown.time; font.pixelSize: Style.font.subtitle; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+          opacity: card.lit ? 1 : 0.45
+          Words { width: Style.space(58); text: card.isPause ? win.t("pause.name") : card.shown.time; font.pixelSize: Style.font.subtitle; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
           Rectangle {
             width: Style.space(150); height: Style.space(6); radius: height / 2
             anchors.verticalCenter: parent.verticalCenter
@@ -280,13 +316,27 @@ FloatingWindow {
           }
           Words { width: Style.space(86); text: win.kelvin(card.shown.temperature); anchors.verticalCenter: parent.verticalCenter }
         }
+        Words {
+          visible: card.isPause
+          anchors.verticalCenter: parent.verticalCenter
+          text: win.t("pause.minutes").arg(win.paused && !card.open ? win.service.pauseLeft : card.isPause ? card.shown.minutes : 0)
+          font.bold: win.paused && !card.open
+        }
+        Words {
+          visible: card.isPause && !card.open
+          anchors.verticalCenter: parent.verticalCenter
+          text: win.paused ? win.t("pause.back").arg(win.service.pauseEnd) : card.isPause ? card.shown.shortcut : ""
+          color: win.service && win.service.shortcutProblem !== "" && !win.paused ? win.urgent : win.mutedFg
+          font.strikeout: win.service !== null && win.service.shortcutProblem !== "" && !win.paused
+          font.pixelSize: Style.font.caption
+        }
         Rectangle {
           visible: card.isNow
           anchors.verticalCenter: parent.verticalCenter
           width: nowText.implicitWidth + Style.space(14); height: nowText.implicitHeight + Style.space(4)
           radius: Style.space(3)
           color: win.primaryFill
-          Words { id: nowText; anchors.centerIn: parent; text: win.t("window.now"); color: win.fg; font.pixelSize: Style.font.caption }
+          Words { id: nowText; anchors.centerIn: parent; text: win.t(win.paused ? "pause.after" : "window.now"); color: win.fg; font.pixelSize: Style.font.caption }
         }
       }
 
@@ -299,10 +349,10 @@ FloatingWindow {
         opacity: enabled ? 1 : 0.45
         bordered: true
         fontFamily: win.fontFamily
-        text: card.viewed ? win.t("slot.viewStop") : win.t("slot.view")
-        foreground: card.viewed ? win.accent : win.fg
-        background: card.viewed ? win.primaryFill : "transparent"
-        onClicked: win.pressView(card.slot.time)
+        text: card.isPause ? win.t(win.paused ? "pause.stop" : "pause.start") : win.t(card.viewed ? "slot.viewStop" : "slot.view")
+        foreground: card.viewed || card.isPause ? win.accent : win.fg
+        background: card.viewed || card.isPause ? win.primaryFill : "transparent"
+        onClicked: if (card.isPause) win.service.togglePause(); else win.pressView(card.slot.time)
       }
 
       Button {
@@ -310,12 +360,12 @@ FloatingWindow {
         anchors.right: parent.right
         anchors.rightMargin: card.pad
         anchors.verticalCenter: parent.verticalCenter
-        visible: !card.fresh && (card.open || win.draft === null)
+        visible: !card.fresh && (win.draft === null || (card.open && !card.isPause))
         bordered: true
         fontFamily: win.fontFamily
         text: !card.open ? win.t("slot.edit") : win.armed === card.slot.time ? win.t("slot.deleteConfirm") : win.t("slot.delete")
         foreground: win.armed !== "" && win.armed === card.slot.time ? win.urgent : win.fg
-        onClicked: if (card.open) win.pressDelete(card.slot.time); else win.startEdit(card.slot.time)
+        onClicked: if (card.open) win.pressDelete(card.slot.time); else win.startEdit(card.key)
       }
     }
 
@@ -337,6 +387,12 @@ FloatingWindow {
 
     Keys.onPressed: function(event) {
       if (!win.service) return
+      if (win.capturing) {
+        if (event.key === Qt.Key_Escape) win.capturing = false
+        else win.captured(event)
+        event.accepted = true
+        return
+      }
       var k = event.key, step = k === Qt.Key_Up ? -1 : k === Qt.Key_Down ? 1 : 0
       var side = k === Qt.Key_Left ? -1 : k === Qt.Key_Right ? 1 : 0
       var enter = k === Qt.Key_Return || k === Qt.Key_Enter
@@ -345,9 +401,10 @@ FloatingWindow {
         else if (enter) { if (win.armed !== "") win.pressDelete(win.editing); else win.saveEdit() }
         else if (step) win.field = win.fields[Math.max(0, Math.min(win.fields.length - 1, win.fields.indexOf(win.field) + step))]
         else if (side) win.changeField(side, (event.modifiers & Qt.ShiftModifier) !== 0)
-        else if (k === Qt.Key_Space) win.setDraft("enabled", !win.draft.enabled)
+        else if (k === Qt.Key_Space && win.editing !== "pause") win.setDraft("enabled", !win.draft.enabled)
+        else if (k === Qt.Key_C && win.editing === "pause") win.capture()
         else if (k === Qt.Key_T) win.toggleTint()
-        else if (k === Qt.Key_Delete && win.editing !== "") win.pressDelete(win.editing)
+        else if (k === Qt.Key_Delete && win.editing !== "" && win.editing !== "pause") win.pressDelete(win.editing)
         else return
       } else {
         if (k === Qt.Key_Escape) { if (win.armed !== "") win.armed = ""; else if (win.viewing !== "") win.stopView(); else win.service.closeSettings() }
@@ -355,6 +412,7 @@ FloatingWindow {
         else if (enter) { if (win.armed === "factory") win.pressFactory(); else win.activate(true) }
         else if (k === Qt.Key_Space) win.activate(false)
         else if (k === Qt.Key_V) win.pressView(win.cursor)
+        else if (k === Qt.Key_P) win.service.togglePause()
         else if (k === Qt.Key_N) win.startEdit("")
         else return
       }
@@ -437,11 +495,19 @@ FloatingWindow {
         }
       }
 
+      // ---- pausa: fija, no se desplaza con la lista
+      SlotCard {
+        id: pauseCard
+        isPause: true
+        visible: win.pause !== null
+        slot: win.pause || ({ minutes: 0, brightness: 1, temperature: null, shortcut: "" })
+      }
+
       // ---- lista
       Flickable {
         id: list
         width: parent.width
-        height: layout.height - header.height - actions.height - footer.height - 3 * layout.spacing
+        height: layout.height - header.height - actions.height - pauseCard.height - footer.height - 4 * layout.spacing
         contentHeight: listCol.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -464,13 +530,14 @@ FloatingWindow {
         width: parent.width
         spacing: Style.space(10)
         Repeater {
-          model: win.armed !== "" ? [{ keys: "enter", hint: "hint.confirm" }, { keys: "esc", hint: "hint.cancel" }]
+          model: win.capturing ? [{ keys: "esc", hint: "hint.cancel" }]
+            : win.armed !== "" ? [{ keys: "enter", hint: "hint.confirm" }, { keys: "esc", hint: "hint.cancel" }]
             : win.draft !== null
             ? [{ keys: "↑/↓", hint: "hint.move" }, { keys: "←/→", hint: "hint.change" }, { keys: "t", hint: "hint.tint" }]
-              .concat(win.editing !== "" ? [{ keys: "del", hint: "hint.delete" }] : [])
+              .concat(win.editing === "pause" ? [{ keys: "c", hint: "hint.capture" }] : win.editing !== "" ? [{ keys: "del", hint: "hint.delete" }] : [])
               .concat([{ keys: "enter", hint: "hint.save" }, { keys: "esc", hint: "hint.cancel" }])
             : [{ keys: "↑/↓", hint: "hint.move" }, { keys: win.t("key.space"), hint: "hint.toggle" }, { keys: "enter", hint: "hint.edit" },
-               { keys: "v", hint: "hint.view" }, { keys: "n", hint: "hint.new" },
+               { keys: "v", hint: "hint.view" }, { keys: "p", hint: "hint.pause" }, { keys: "n", hint: "hint.new" },
                { keys: "esc", hint: win.viewing !== "" ? "hint.back" : "hint.close" }]
           delegate: Row {
             required property var modelData

@@ -18,7 +18,7 @@ test('same keys and placeholders in every language', () => {
 
 test('every key used in QML exists', () => {
   const src = fs.readdirSync(dir).filter((f) => f.endsWith('.qml')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-  const literal = [...src.matchAll(/"((?:plugin|value|bar|window|slot|editor|hint|key)\.[A-Za-z.]+[A-Za-z])"/g)].map((m) => m[1]);
+  const literal = [...src.matchAll(/"((?:plugin|value|bar|window|slot|editor|hint|key|pause|notify)\.[A-Za-z.]+[A-Za-z])"/g)].map((m) => m[1]);
   assert.ok(literal.length > 20);
   for (const k of literal) assert.ok(k in en, k);
 });

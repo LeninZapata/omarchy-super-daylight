@@ -92,3 +92,15 @@ test('controls stay in range and the swatch is a color', () => {
   assert.equal(S.tint(2500), '#ff9f46');
   assert.match(S.tint(4321), /^#[0-9a-f]{6}$/);
 });
+
+test('pause: filled in when missing, checked when present', () => {
+  const slots = S.defaults().slots;
+  assert.deepEqual(plain(S.parse(text({ slots })).settings.pause), plain(S.defaults().pause));
+  assert.equal(S.parse(text({ slots, pause: { minutes: 45 } })).settings.pause.brightness, 30);
+  for (const pause of [null, 5, { minutes: 0 }, { minutes: 481 }, { brightness: 0 }, { temperature: 10 }, { shortcut: 7 }])
+    assert.equal(S.parse(text({ slots, pause })).settings, null, text(pause));
+  const next = S.withPause(S.defaults(), { minutes: 60, temperature: 4000 });
+  assert.deepEqual(plain(next.settings.pause), { minutes: 60, brightness: 30, temperature: 4000, shortcut: 'SUPER + CTRL + ALT + P' });
+  assert.equal(S.withPause(S.defaults(), { minutes: 900 }).settings, null);
+  assert.deepEqual([S.stepMinutes(30, 5), S.stepMinutes(12, 5), S.stepMinutes(12, -5), S.stepMinutes(5, -5), S.stepMinutes(480, 5)], [35, 15, 10, 5, 480]);
+});

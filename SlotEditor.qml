@@ -10,7 +10,8 @@ Column {
   id: editor
 
   required property var win
-  readonly property var draft: win.draft || ({ time: "00:00", brightness: 1, temperature: null })
+  readonly property bool isPause: win.editing === "pause"
+  readonly property var draft: Object.assign({ time: "00:00", minutes: 0, brightness: 1, temperature: null, shortcut: "" }, win.draft || {})
   readonly property real labelWidth: Style.space(120)
   readonly property real sliderWidth: Math.max(Style.space(160), width - labelWidth - Style.space(270))
 
@@ -49,7 +50,17 @@ Column {
   component Digits: Label { width: Style.space(28); horizontalAlignment: Text.AlignHCenter; font.bold: true }
 
   Field {
+    name: "minutes"
+    visible: editor.isPause
+    label: editor.win.t("editor.duration")
+    Step { text: "−"; onClicked: editor.win.stepDraftMinutes(-5) }
+    Label { width: Style.space(70); horizontalAlignment: Text.AlignHCenter; font.bold: true; text: editor.win.t("pause.minutes").arg(editor.draft.minutes) }
+    Step { text: "+"; onClicked: editor.win.stepDraftMinutes(5) }
+  }
+
+  Field {
     name: "time"
+    visible: !editor.isPause
     label: editor.win.t("editor.time")
     Step { text: "−"; onClicked: editor.win.shiftDraft(-60) }
     Digits { text: editor.draft.time.slice(0, 2) }
@@ -114,6 +125,26 @@ Column {
       onToggled: editor.win.toggleTint()
     }
     Label { text: editor.win.t("editor.noTint"); font.pixelSize: Style.font.caption }
+  }
+
+  Field {
+    name: "shortcut"
+    visible: editor.isPause
+    label: editor.win.t("editor.shortcut")
+    Rectangle {
+      anchors.verticalCenter: parent.verticalCenter
+      width: chordText.implicitWidth + Style.space(16); height: Style.space(24)
+      radius: Style.space(3)
+      color: Util.alpha(editor.win.fg, editor.win.capturing ? 0.16 : 0.07)
+      Label {
+        id: chordText
+        anchors.centerIn: parent
+        anchors.verticalCenter: undefined
+        text: editor.win.capturing ? editor.win.t("editor.pressKeys") : editor.draft.shortcut
+        font.pixelSize: Style.font.caption
+      }
+    }
+    Step { visible: !editor.win.capturing; text: editor.win.t("editor.capture"); onClicked: editor.win.capture() }
   }
 
   Item {
