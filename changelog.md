@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-25
+- [new] Bar icon: click to open the list of times, right-click to turn the schedule on or off; hover to see the current and next time.
+- [new] Settings window: turn each time on or off, add, move, edit and remove times, or go back to the factory list, by mouse or keyboard.
+- [new] While you edit a time, the screen shows its brightness and temperature; closing the editor brings back what applies now.
+- [new] English and Spanish.
+
 ## 0.1.0 - 2026-12-25
 - [new] A list of times, each with its own switch, brightness and color temperature, applied when its time comes.
 - [new] The current slot is applied when you log in; changes you make by hand stay until the next slot.

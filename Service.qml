@@ -27,6 +27,8 @@ Item {
   property var applied: null              // state.json: lo último aplicado con éxito
   property var resetTimes: []             // horas a las que hyprsunset pisa la temperatura
   property var lastCheck: null
+  property var current: null              // horario vigente y siguiente, para la barra y la ventana
+  property var upcoming: null
 
   readonly property var monitors: {
     var names = []
@@ -112,11 +114,13 @@ Item {
   readonly property int resetMargin: 3000   // hyprsunset cambia en el segundo 0: se espera a que acabe
 
   function check() {
+    if (!settings) { current = null; upcoming = null }
     if (!stateLoaded || !settings) return
     var now = new Date()
     var to = new Date(now.getTime() - resetMargin)
     var wiped = lastCheck !== null && applied !== null && Schedule.crossed(resetTimes, lastCheck, to)
     lastCheck = to
+    refreshNow(now)
 
     if (!settings.enabled) {
       // Apagado: se olvida lo aplicado (al encender se aplica el vigente) y la pantalla no se toca.
@@ -124,7 +128,10 @@ Item {
       return
     }
     var goal = Schedule.target(settings, now)
-    if (!goal) return
+    if (!goal) { preview = null; return }
+    // Editando (ventana): manda la vista previa. Es un `source` distinto, así que al terminar, o si el
+    // shell se cae a mitad, el horario vigente se aplica entero sin nada especial.
+    if (preview) goal = { source: "preview", brightness: preview.brightness, temperature: preview.temperature }
     if (wiped) {
       var kept = JSON.parse(JSON.stringify(applied))
       delete kept.temperature
@@ -140,6 +147,82 @@ Item {
     }
     if (p.temperature) temperatureJob.start(goal, "")
     if (p.brightness.length > 0) brightnessJob.start(goal, p.brightness)
+  }
+
+  function refreshNow(now) {
+    var c = settings.enabled ? Schedule.current(settings.slots, now) : null
+    var n = settings.enabled ? Schedule.next(settings.slots, now) : null
+    if (JSON.stringify(c) !== JSON.stringify(current)) current = c
+    if (JSON.stringify(n) !== JSON.stringify(upcoming)) upcoming = n
+  }
+
+  // ----------------------------------------------------- vista previa (ventana)
+  // Solo si hay un horario al que volver: con el plugin apagado o sin horas encendidas, al cerrar la
+  // edición nadie devolvería la pantalla a su sitio.
+  readonly property bool canPreview: current !== null
+  property var preview: null
+  property var previewNext: null
+
+  function showPreview(brightness, temperature) {
+    if (!canPreview) return
+    previewNext = { brightness: brightness, temperature: temperature }
+    previewTimer.restart()
+  }
+  function endPreview() {
+    previewTimer.stop()
+    previewNext = null
+    if (!preview) return
+    preview = null
+    check()
+  }
+  // Espera a que el control se quede quieto: cada orden DDC tarda y se harían cola.
+  Timer { id: previewTimer; interval: 250; onTriggered: { root.preview = root.previewNext; root.check() } }
+
+  // ------------------------------------------------------- lo que pide la ventana
+  function saveSlot(oldTime, slot) {
+    if (!settings) return "file"
+    var r = Settings.withEditedSlot(settings, oldTime, slot)
+    if (!r.error) writeSettings(r.settings)
+    return r.error
+  }
+  function toggleSlot(time) {
+    if (!settings) return
+    for (var i = 0; i < settings.slots.length; i++) {
+      if (settings.slots[i].time !== time) continue
+      var s = JSON.parse(JSON.stringify(settings.slots[i]))
+      s.enabled = !s.enabled
+      change(Settings.withSlot(settings, s))
+    }
+  }
+  function deleteSlot(time) { if (settings) change(Settings.withoutSlot(settings, time)) }
+  function factorySlots() { if (settings) writeSettings(Settings.withFactorySlots(settings)) }
+  function turnOn(on) { if (settings) writeSettings(Settings.withEnabled(settings, on)) }
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  property bool settingsOpen: false
+  function openSettings() { settingsOpen = true; focusTimer.restart() }
+  function closeSettings() { settingsOpen = false }
+
+  SettingsWindow {
+    service: root
+    strings: strings
+    implicitWidth: 900
+    implicitHeight: 800
+    visible: root.settingsOpen
+    onVisibleChanged: if (!visible) { root.settingsOpen = false; root.endPreview() }
+  }
+
+  // Hyprland la coloca a su aire: tras mostrarse se le da tamaño, se centra y se enfoca.
+  Timer {
+    id: focusTimer
+    interval: 250
+    onTriggered: Quickshell.execDetached(["hyprctl", "eval",
+      'local win = nil; for _, w in ipairs(hl.get_windows()) do if w.title == "Super Daylight" then win = w end end; '
+      + 'if not win then return end; local sel = "address:" .. win.address; local m = hl.get_active_monitor(); '
+      + 'if m and m.width then local mw = math.floor(m.width / m.scale); local mh = math.floor(m.height / m.scale); '
+      + 'hl.dispatch(hl.dsp.window.resize({ x = math.min(900, math.floor(mw * 0.92)), y = math.min(800, math.floor(mh * 0.9)), relative = false, window = sel })); '
+      + 'hl.dispatch(hl.dsp.window.center({ window = sel })) end; hl.dispatch(hl.dsp.focus({ window = sel }))'])
   }
 
   // ----------------------------------------------------------------- aplicar
@@ -229,6 +312,8 @@ Item {
         next: upcoming ? upcoming.start : null,
         applied: root.applied,
         pending: { temperature: p.temperature, brightness: p.brightness },
+        preview: root.preview,
+        settingsOpen: root.settingsOpen,
         errors: { temperature: temperatureJob.lastError, brightness: brightnessJob.lastError },
         slots: s ? s.slots : []
       })
@@ -245,10 +330,13 @@ Item {
       return root.change(Settings.withoutSlot(root.settings, time))
     }
 
+    function openSettings(): string { root.openSettings(); return "ok" }
+    function closeSettings(): string { root.closeSettings(); return "ok" }
+
     function setEnabled(on: string): string {
       if (!root.settings) return "error: settings not loaded: " + root.settingsError
       if (on !== "on" && on !== "off") return "error: use on or off"
-      root.writeSettings(Settings.withEnabled(root.settings, on === "on"))
+      root.turnOn(on === "on")
       return on
     }
   }

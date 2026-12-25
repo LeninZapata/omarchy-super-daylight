@@ -84,6 +84,66 @@ function withSlot(settings, slot) {
   return { settings: next, error: "" }
 }
 
+// Guardar desde la ventana: `oldTime` es la hora que tenía ("" = horario nuevo). Mover un horario a
+// una hora ya ocupada se rechaza: pisaría el otro sin avisar.
+function withEditedSlot(settings, oldTime, slot) {
+  var taken = settings.slots.some(function (s) { return s.time === slot.time && s.time !== oldTime })
+  if (taken) return { settings: null, error: "repeated" }
+  if (!oldTime && settings.slots.length >= MAX_SLOTS) return { settings: null, error: "full" }
+  var old = null
+  var base = clone(settings)
+  base.slots = base.slots.filter(function (s) { if (s.time === oldTime) old = s; return s.time !== oldTime })
+  var merged = old || {}
+  for (var key in slot) merged[key] = slot[key]
+  return withSlot(base, merged)
+}
+
+// Vuelve la LISTA a la de fábrica; lo demás (encendido, pausa, avisos) no se toca.
+function withFactorySlots(settings) {
+  var next = clone(settings)
+  next.slots = defaults().slots
+  return next
+}
+
+// Hora libre para un horario nuevo: la siguiente media hora en punto desde `now`.
+function freeTime(slots, now) {
+  var used = {}
+  for (var i = 0; i < slots.length; i++) used[slots[i].time] = true
+  var m = (Math.floor((now.getHours() * 60 + now.getMinutes()) / 30) + 1) * 30
+  for (var n = 0; n < 48; n++, m += 30) {
+    var t = shiftTime("00:00", m)
+    if (!used[t]) return t
+  }
+  return "00:00"
+}
+
+// "23:50" + 20 = "00:10": la hora da la vuelta.
+function shiftTime(time, minutes) {
+  var p = time.split(":")
+  var m = (((Number(p[0]) * 60 + Number(p[1]) + minutes) % 1440) + 1440) % 1440
+  var pad = function (n) { return (n < 10 ? "0" : "") + n }
+  return pad(Math.floor(m / 60)) + ":" + pad(m % 60)
+}
+
+function clamp(v, range) { return Math.max(range[0], Math.min(range[1], Math.round(v))) }
+function clampBrightness(v) { return clamp(v, BRIGHTNESS) }
+function clampTemperature(v) { return clamp(Math.round(v / 100) * 100, TEMPERATURE) }
+
+// Color aproximado de esa temperatura, para la muestra de la lista.
+var TINTS = [[1000, 255, 56, 0], [2000, 255, 137, 18], [2500, 255, 159, 70], [3000, 255, 177, 110], [4000, 255, 209, 163],
+             [5000, 255, 228, 206], [6000, 255, 243, 239], [6500, 255, 255, 255]]
+function tint(kelvin) {
+  if (kelvin === null) return "#ffffff"
+  for (var i = 1; i < TINTS.length; i++) {
+    var a = TINTS[i - 1], b = TINTS[i]
+    if (kelvin > b[0]) continue
+    var f = Math.max(0, (kelvin - a[0]) / (b[0] - a[0])), hex = "#"
+    for (var c = 1; c < 4; c++) hex += ("0" + Math.round(a[c] + (b[c] - a[c]) * f).toString(16)).slice(-2)
+    return hex
+  }
+  return "#ffffff"
+}
+
 function withoutSlot(settings, time) {
   var next = clone(settings)
   next.slots = next.slots.filter(function (s) { return s.time !== time })

@@ -1,0 +1,441 @@
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "Settings.js" as Settings
+
+// Ventana de ajustes (M4): la lista de horarios y, en la misma fila, el editor de uno (maqueta: REF-5).
+// No guarda nada por su cuenta: cada cambio va al servicio, que valida y escribe settings.json.
+FloatingWindow {
+  id: win
+
+  property var service: null
+  property var strings: null
+
+  title: "Super Daylight"                 // fijo: el servicio la busca por este nombre para centrarla
+  color: bg
+
+  // ------------------------------------------------------------------ tema
+  readonly property color bg: Commons.Color.menu.background
+  readonly property color fg: Commons.Color.menu.text
+  // Hay temas con el acento casi tan oscuro como el fondo: un botón principal parecería apagado.
+  readonly property color accent: readable(Commons.Color.accent)
+  readonly property color urgent: readable(Commons.Color.urgent)
+  readonly property color mutedFg: Util.alpha(fg, 0.6)
+  readonly property color lineColor: Util.alpha(fg, 0.16)
+  readonly property color primaryFill: Util.alpha(accent, 0.20)
+  readonly property string fontFamily: Style.font.menuFamily
+
+  function luminance(c) {
+    var f = function(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+  }
+  function readable(c) {
+    var a = luminance(c), b = luminance(bg)
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 6 ? c : fg
+  }
+
+  // ------------------------------------------------------------------ datos
+  readonly property var settings: service ? service.settings : null
+  readonly property var slots: settings ? settings.slots : []
+  readonly property bool on: settings !== null && settings.enabled
+  readonly property string nowTime: service && service.current ? service.current.slot.time : ""
+  readonly property bool canPreview: service !== null && service.canPreview
+
+  function t(key) { return strings ? strings.t(key) : key }
+  function percent(v) { return t("value.percent").arg(Commons.I18n.formatNumber(v)) }
+  function kelvin(v) { return v === null ? t("value.noTint") : t("value.kelvin").arg(v) }
+
+  function introText() {
+    if (service && service.settingsError) return t("window.broken").arg(service.settingsError)
+    if (!on) return t("window.off")
+    return nowTime === "" ? t("window.empty") : t("window.intro")
+  }
+
+  // ----------------------------------------------------------------- cursor
+  // Lo que se recorre con ↑/↓: los tres controles de arriba y luego los horarios.
+  readonly property var stops: ["on", "factory", "new"].concat(slots.map(function(s) { return s.time }))
+  property string cursor: ""
+  property string armed: ""               // «factory» o la hora que espera confirmación
+  onCursorChanged: armed = ""
+
+  function moveCursor(step) {
+    var i = stops.indexOf(cursor)
+    cursor = stops[Math.max(0, Math.min(stops.length - 1, (i < 0 ? 3 : i + step)))]
+  }
+
+  function activate(edit) {
+    if (cursor === "on") service.turnOn(!on)
+    else if (cursor === "factory") pressFactory()
+    else if (cursor === "new") startEdit("")
+    else if (cursor !== "") { if (edit) startEdit(cursor); else service.toggleSlot(cursor) }
+  }
+
+  // Borrar o reemplazar pide dos pasos: el primero cambia el botón a una pregunta.
+  function pressFactory() {
+    if (armed !== "factory") { armed = "factory"; return }
+    armed = ""
+    cancelEdit()
+    service.factorySlots()
+  }
+  function pressDelete(time) {
+    if (armed !== time) { armed = time; return }
+    armed = ""
+    cancelEdit()
+    service.deleteSlot(time)
+  }
+
+  // ----------------------------------------------------------------- edición
+  property var draft: null                // null = no se edita
+  property string editing: ""             // la hora que tenía; "" con draft = horario nuevo
+  property string draftError: ""
+  readonly property var fields: ["time", "brightness", "temperature"]
+  property string field: "brightness"
+
+  function startEdit(time) {
+    if (!settings) return
+    var from = null
+    for (var i = 0; i < slots.length; i++) if (slots[i].time === time) from = slots[i]
+    if (!from) {
+      // Nuevo: parte de lo que se ve ahora, así nada salta al abrirlo.
+      var base = service.current ? service.current.slot : Settings.defaults().slots[3]
+      from = { time: Settings.freeTime(slots, new Date()), enabled: true, brightness: base.brightness, temperature: base.temperature }
+    }
+    armed = ""
+    draftError = ""
+    editing = time
+    field = time === "" ? "time" : "brightness"
+    draft = { time: from.time, enabled: from.enabled, brightness: from.brightness, temperature: from.temperature }
+    preview()
+    if (time === "") list.contentY = 0
+    keys.forceActiveFocus()
+  }
+
+  function preview() { if (draft) service.showPreview(draft.brightness, draft.temperature) }
+
+  function setDraft(key, value) {
+    if (!draft || draft[key] === value) return
+    var next = JSON.parse(JSON.stringify(draft))
+    next[key] = value
+    draft = next
+    draftError = ""
+    armed = ""
+    if (key !== "time") preview()
+  }
+  function shiftDraft(minutes) { if (draft) setDraft("time", Settings.shiftTime(draft.time, minutes)) }
+
+  // «Sin tinte» recuerda la temperatura que había para poder volver a ella.
+  property int lastKelvin: 4000
+  function toggleTint() {
+    if (!draft) return
+    if (draft.temperature === null) setDraft("temperature", lastKelvin)
+    else { lastKelvin = draft.temperature; setDraft("temperature", null) }
+  }
+
+  function changeField(dir, big) {
+    if (field === "time") shiftDraft(dir * (big ? 60 : 5))
+    else if (field === "brightness") setDraft("brightness", Settings.clampBrightness(draft.brightness + dir * (big ? 10 : 1)))
+    else setDraft("temperature", Settings.clampTemperature((draft.temperature === null ? 6500 : draft.temperature) + dir * (big ? 500 : 100)))
+  }
+
+  function saveEdit() {
+    if (!draft) return
+    var why = service.saveSlot(editing, draft)
+    if (why) {
+      draftError = why === "repeated" ? t("editor.error.repeated").arg(draft.time)
+        : why === "full" ? t("editor.error.full").arg(Settings.MAX_SLOTS) : t("editor.error.file")
+      return
+    }
+    cursor = draft.time
+    cancelEdit()
+  }
+
+  // Cierra el editor; el servicio devuelve la pantalla a lo que toca ahora.
+  function cancelEdit() {
+    draft = null
+    editing = ""
+    draftError = ""
+    armed = ""
+    if (service) service.endPreview()
+    keys.forceActiveFocus()
+  }
+
+  onVisibleChanged: {
+    if (!visible) { draft = null; editing = ""; armed = ""; return }
+    cursor = nowTime
+    Qt.callLater(function() { keys.forceActiveFocus() })
+  }
+
+  // ------------------------------------------------------------------ vista
+  component Words: Text {
+    textFormat: Text.PlainText
+    color: win.fg
+    font.family: win.fontFamily
+    font.pixelSize: Style.font.body
+  }
+
+  // Un horario: la fila y, si se está editando, sus controles debajo.
+  component SlotCard: BorderSurface {
+    id: card
+    property var slot: ({ time: "", enabled: true, brightness: 1, temperature: null })
+    // Check y SlotEditor tienen su propia propiedad `win`: dentro de ellos `win` no es esta ventana.
+    readonly property var host: win
+    property bool fresh: false            // horario nuevo, aún sin guardar
+    readonly property bool open: win.draft !== null && (fresh ? win.editing === "" : win.editing === slot.time)
+    readonly property bool isNow: !fresh && slot.time === win.nowTime
+    readonly property bool hasCursor: !fresh && win.draft === null && win.cursor === slot.time
+    readonly property var shown: open ? win.draft : slot
+    readonly property int pad: Style.spacing.rowPaddingX
+
+    width: parent ? parent.width : 0
+    implicitHeight: row.height + (open ? editor.height + Style.space(14) : 0)
+    radius: Style.cornerRadius
+    color: Style.controlFill(false, hover.hovered || hasCursor, win.fg, win.accent)
+    borderSpec: Border.controlSpec(hover.hovered || hasCursor || open ? "hover-cursor" : "normal", win.fg, win.accent)
+
+    HoverHandler { id: hover }
+    onHasCursorChanged: if (hasCursor) Qt.callLater(reveal)
+    onOpenChanged: if (open) Qt.callLater(reveal)
+    function reveal() {
+      if (!list || !card.parent) return   // llega tarde: la lista ya se volvió a crear
+      var y = card.mapToItem(list.contentItem, 0, 0).y, maxY = Math.max(0, list.contentHeight - list.height)
+      if (y < list.contentY) list.contentY = Math.max(0, y - Style.space(6))
+      else if (y + card.height > list.contentY + list.height) list.contentY = Math.min(maxY, y + card.height - list.height + Style.space(6))
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: card.radius
+      color: "transparent"
+      border.width: Math.max(2, Style.normalBorderWidth * 2)
+      border.color: win.accent
+      visible: card.hasCursor || card.open
+    }
+
+    Item {
+      id: row
+      width: parent.width
+      height: Style.space(46)
+
+      Row {
+        x: card.pad
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(14)
+
+        Check {
+          anchors.verticalCenter: parent.verticalCenter
+          win: card.host
+          on: card.shown.enabled
+          onToggled: if (card.open) win.setDraft("enabled", !win.draft.enabled); else win.service.toggleSlot(card.slot.time)
+        }
+        Row {
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(14)
+          opacity: card.shown.enabled && win.on ? 1 : 0.45
+          Words { width: Style.space(58); text: card.shown.time; font.pixelSize: Style.font.subtitle; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+          Rectangle {
+            width: Style.space(150); height: Style.space(6); radius: height / 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: win.lineColor
+            Rectangle { width: Math.max(2, parent.width * card.shown.brightness / 100); height: parent.height; radius: parent.radius; color: win.fg }
+          }
+          Words { width: Style.space(52); horizontalAlignment: Text.AlignRight; text: win.percent(card.shown.brightness); anchors.verticalCenter: parent.verticalCenter }
+          Rectangle {
+            width: Style.space(16); height: width; radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: Settings.tint(card.shown.temperature)
+          }
+          Words { width: Style.space(86); text: win.kelvin(card.shown.temperature); anchors.verticalCenter: parent.verticalCenter }
+        }
+        Rectangle {
+          visible: card.isNow
+          anchors.verticalCenter: parent.verticalCenter
+          width: nowText.implicitWidth + Style.space(14); height: nowText.implicitHeight + Style.space(4)
+          radius: Style.space(3)
+          color: win.primaryFill
+          Words { id: nowText; anchors.centerIn: parent; text: win.t("window.now"); color: win.fg; font.pixelSize: Style.font.caption }
+        }
+      }
+
+      Button {
+        anchors.right: parent.right
+        anchors.rightMargin: card.pad
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !card.fresh && (card.open || win.draft === null)
+        bordered: true
+        fontFamily: win.fontFamily
+        text: !card.open ? win.t("slot.edit") : win.armed === card.slot.time ? win.t("slot.deleteConfirm") : win.t("slot.delete")
+        foreground: win.armed !== "" && win.armed === card.slot.time ? win.urgent : win.fg
+        onClicked: if (card.open) win.pressDelete(card.slot.time); else win.startEdit(card.slot.time)
+      }
+    }
+
+    SlotEditor {
+      id: editor
+      visible: card.open
+      win: card.host
+      x: card.pad + Style.space(34)
+      y: row.height
+      width: card.width - x - card.pad
+    }
+  }
+
+  Item {
+    id: keys
+    anchors.fill: parent
+    focus: true
+    readonly property var host: win
+
+    Keys.onPressed: function(event) {
+      if (!win.service) return
+      var k = event.key, step = k === Qt.Key_Up ? -1 : k === Qt.Key_Down ? 1 : 0
+      var side = k === Qt.Key_Left ? -1 : k === Qt.Key_Right ? 1 : 0
+      var enter = k === Qt.Key_Return || k === Qt.Key_Enter
+      if (win.draft) {
+        if (k === Qt.Key_Escape) { if (win.armed !== "") win.armed = ""; else win.cancelEdit() }
+        else if (enter) { if (win.armed !== "") win.pressDelete(win.editing); else win.saveEdit() }
+        else if (step) win.field = win.fields[Math.max(0, Math.min(win.fields.length - 1, win.fields.indexOf(win.field) + step))]
+        else if (side) win.changeField(side, (event.modifiers & Qt.ShiftModifier) !== 0)
+        else if (k === Qt.Key_Space) win.setDraft("enabled", !win.draft.enabled)
+        else if (k === Qt.Key_T) win.toggleTint()
+        else if (k === Qt.Key_Delete && win.editing !== "") win.pressDelete(win.editing)
+        else return
+      } else {
+        if (k === Qt.Key_Escape) { if (win.armed !== "") win.armed = ""; else win.service.closeSettings() }
+        else if (step) win.moveCursor(step)
+        else if (enter) { if (win.armed === "factory") win.pressFactory(); else win.activate(true) }
+        else if (k === Qt.Key_Space) win.activate(false)
+        else if (k === Qt.Key_N) win.startEdit("")
+        else return
+      }
+      event.accepted = true
+    }
+
+    MouseArea { anchors.fill: parent; onClicked: keys.forceActiveFocus() }
+
+    Column {
+      id: layout
+      anchors.fill: parent
+      anchors.margins: Style.spacing.panelPadding
+      spacing: Style.space(12)
+
+      // ---- cabecera
+      Item {
+        id: header
+        width: parent.width
+        height: Style.space(36)
+        Words {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          text: "\u{F05A8}  " + win.t("plugin.name")
+          color: win.accent
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
+        }
+        Row {
+          anchors.right: parent.right
+          anchors.rightMargin: Style.space(4)
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(10)
+          Words {
+            anchors.verticalCenter: parent.verticalCenter
+            text: win.t("window.on")
+            color: win.cursor === "on" && win.draft === null ? win.accent : win.fg
+            font.bold: win.cursor === "on" && win.draft === null
+          }
+          Check { anchors.verticalCenter: parent.verticalCenter; win: keys.host; on: keys.host.on; onToggled: keys.host.service.turnOn(!keys.host.on) }
+        }
+        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: Math.max(1, Style.normalBorderWidth); color: win.lineColor }
+      }
+
+      Item {
+        id: actions
+        width: parent.width
+        height: actionButtons.height
+        Words {
+          anchors.left: parent.left
+          anchors.right: actionButtons.left
+          anchors.rightMargin: Style.space(12)
+          anchors.verticalCenter: parent.verticalCenter
+          text: win.introText()
+          color: win.service && win.service.settingsError ? win.urgent : win.mutedFg
+          font.pixelSize: Style.font.caption
+          wrapMode: Text.WordWrap
+        }
+        Row {
+          id: actionButtons
+          anchors.right: parent.right
+          spacing: Style.space(8)
+          enabled: win.settings !== null && win.draft === null
+          opacity: enabled ? 1 : 0.45
+          Button {
+            text: win.armed === "factory" ? win.t("window.factoryConfirm") : win.t("window.factory")
+            foreground: win.armed === "factory" ? win.urgent : win.fg
+            bordered: true
+            hasCursor: win.cursor === "factory" && win.draft === null
+            fontFamily: win.fontFamily
+            onClicked: win.pressFactory()
+          }
+          Button {
+            text: "+  " + win.t("window.new")
+            bordered: true
+            hasCursor: win.cursor === "new" && win.draft === null
+            foreground: win.accent; background: win.primaryFill
+            fontFamily: win.fontFamily
+            onClicked: win.startEdit("")
+          }
+        }
+      }
+
+      // ---- lista
+      Flickable {
+        id: list
+        width: parent.width
+        height: layout.height - header.height - actions.height - footer.height - 3 * layout.spacing
+        contentHeight: listCol.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+          id: listCol
+          width: parent.width
+          spacing: Style.space(6)
+          SlotCard { fresh: true; visible: open }
+          Repeater {
+            model: win.slots
+            SlotCard { slot: modelData }
+          }
+        }
+      }
+
+      // ---- pie: teclas
+      Flow {
+        id: footer
+        width: parent.width
+        spacing: Style.space(10)
+        Repeater {
+          model: win.armed !== "" ? [{ keys: "enter", hint: "hint.confirm" }, { keys: "esc", hint: "hint.cancel" }]
+            : win.draft !== null
+            ? [{ keys: "↑/↓", hint: "hint.move" }, { keys: "←/→", hint: "hint.change" }, { keys: "t", hint: "hint.tint" }]
+              .concat(win.editing !== "" ? [{ keys: "del", hint: "hint.delete" }] : [])
+              .concat([{ keys: "enter", hint: "hint.save" }, { keys: "esc", hint: "hint.cancel" }])
+            : [{ keys: "↑/↓", hint: "hint.move" }, { keys: win.t("key.space"), hint: "hint.toggle" }, { keys: "enter", hint: "hint.edit" },
+               { keys: "n", hint: "hint.new" }, { keys: "esc", hint: "hint.close" }]
+          delegate: Row {
+            required property var modelData
+            spacing: Style.space(4)
+            Rectangle {
+              radius: Style.space(3)
+              color: Util.alpha(win.fg, 0.07)
+              width: keyText.implicitWidth + Style.space(10)
+              height: Style.space(18)
+              Words { id: keyText; anchors.centerIn: parent; text: modelData.keys; color: win.mutedFg; font.pixelSize: Style.font.caption }
+            }
+            Words { anchors.verticalCenter: parent.verticalCenter; text: win.t(modelData.hint); color: win.mutedFg; font.pixelSize: Style.font.caption }
+          }
+        }
+      }
+    }
+  }
+}

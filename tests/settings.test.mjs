@@ -56,3 +56,39 @@ test('console text is validated', () => {
     ['10:00', 'on', '10', 'warm'], ['10:00', 'on', '', '3000'], ['10:00', 'on', '10', '9000']])
     assert.equal(S.withSlot(base, S.slotFromText(...args)).settings, null, args.join(' '));
 });
+
+test('window edits: move, reject a taken time, keep unknown keys', () => {
+  const base = S.defaults();
+  base.slots.find((s) => s.time === '22:00').note = 'x';
+  const moved = S.withEditedSlot(base, '22:00', { time: '22:30', enabled: true, brightness: 4, temperature: null }).settings;
+  assert.equal(moved.slots.length, base.slots.length);
+  assert.deepEqual(plain(moved.slots.find((s) => s.time === '22:30')), { time: '22:30', enabled: true, brightness: 4, temperature: null, note: 'x' });
+  assert.equal(moved.slots.some((s) => s.time === '22:00'), false);
+  const slot = { time: '23:00', enabled: true, brightness: 4, temperature: null };
+  assert.equal(S.withEditedSlot(base, '22:00', slot).error, 'repeated');
+  assert.equal(S.withEditedSlot(base, '', slot).error, 'repeated');
+  assert.equal(S.withEditedSlot(base, '23:00', slot).error, '');
+  const full = { ...base, slots: Array.from({ length: 24 }, (_, h) => ({ ...slot, time: S.shiftTime('00:00', h * 60) })) };
+  assert.equal(S.withEditedSlot(full, '', { ...slot, time: '10:30' }).error, 'full');
+  assert.equal(S.withEditedSlot(full, '10:00', { ...slot, time: '10:30' }).error, '');
+});
+
+test('factory list keeps everything else', () => {
+  const p = S.withFactorySlots({ ...S.defaults(), enabled: false, slots: [], future: 1 });
+  assert.deepEqual([p.enabled, p.future, p.slots.length], [false, 1, 10]);
+});
+
+test('times wrap around and new ones find a free place', () => {
+  assert.equal(S.shiftTime('23:50', 20), '00:10');
+  assert.equal(S.shiftTime('00:00', -5), '23:55');
+  assert.equal(S.freeTime([], new Date(2026, 11, 25, 15, 10)), '15:30');
+  assert.equal(S.freeTime([{ time: '15:30' }], new Date(2026, 11, 25, 15, 10)), '16:00');
+  assert.equal(S.freeTime([], new Date(2026, 11, 25, 23, 40)), '00:00');
+});
+
+test('controls stay in range and the swatch is a color', () => {
+  assert.deepEqual([S.clampBrightness(0), S.clampBrightness(140), S.clampTemperature(3049), S.clampTemperature(9999)], [1, 100, 3000, 6500]);
+  assert.equal(S.tint(null), '#ffffff');
+  assert.equal(S.tint(2500), '#ff9f46');
+  assert.match(S.tint(4321), /^#[0-9a-f]{6}$/);
+});

@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "id": "leninzapata.super-daylight",
   "name": "Super Daylight",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "leninzapata",
   "license": "MIT",
   "description": "Set your monitor's brightness and color temperature by the hour: a list of times, each with its own values",
   "kinds": [
-    "service"
+    "service",
+    "bar-widget"
   ],
   "keepLoaded": true,
   "entryPoints": {
-    "service": "Service.qml"
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Super Daylight",
+    "description": "Open the list of times and turn the schedule on and off",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
   }
 }
