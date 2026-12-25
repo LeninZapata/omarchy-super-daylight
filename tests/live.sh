@@ -5,9 +5,9 @@ set -euo pipefail
 ID=leninzapata.super-daylight
 CONFIG=$HOME/.config/omarchy/super-daylight/settings.json
 sd() { omarchy-shell "$ID" "$@"; }
-backup=$(mktemp); cp "$CONFIG" "$backup"
+backup=$(mktemp "$CONFIG.XXXX"); cp "$CONFIG" "$backup"
 before=$(omarchy-brightness-display)
-restore() { cat "$backup" >"$CONFIG"; rm -f "$backup"; sleep 7; omarchy-brightness-display --no-osd "$before%"; echo "restaurado: $(omarchy-brightness-display)%"; }
+restore() { mv "$backup" "$CONFIG"; sleep 7; omarchy-brightness-display --no-osd "$before%"; echo "restaurado: $(omarchy-brightness-display)%"; }
 trap restore EXIT
 
 at=$(date -d '+2 minutes' +%H:%M)
