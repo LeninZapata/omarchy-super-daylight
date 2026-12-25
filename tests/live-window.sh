@@ -27,6 +27,20 @@ shot edit
 k Escape; sleep 4
 check "cancelar devuelve el vigente" "$(bright) $(hyprctl hyprsunset identity get)" "28 true"
 
+sd setSlot 00:03 off 45 3000 >/dev/null; sleep 1        # apagado: también se puede ver
+for _ in $(seq 30); do k Up; done                   # al interruptor; los horarios empiezan 3 más abajo
+for _ in $(seq $((3 + $(sd state | jq '[.slots[].time] | index("00:03")')))); do k Down; done
+k v; sleep 3
+check "ver un horario" "$(bright) $(hyprctl hyprsunset temperature)" "45 3000"
+check "verlo no lo cambia" "$(slot 00:03)" "[false,45,3000]"
+shot view
+k v; sleep 4; check "volver con la misma tecla" "$(bright) $(hyprctl hyprsunset identity get)" "28 true"
+k v; sleep 2.5; b=$(bright); k Escape; sleep 4
+check "volver con Esc, sin cerrar la ventana" "$b $(bright) $(sd state | jq .settingsOpen)" "45 28 true"
+k v; sleep 2.5; b=$(bright); sd removeSlot 00:03 >/dev/null; sleep 4
+check "quitarlo mientras se ve" "$b $(bright)" "45 28"
+./window.sh close; sleep 0.5; ./window.sh open || exit 1
+
 k Return S-Right; sleep 2.5; b=$(bright); ./window.sh close; sleep 4
 check "cerrar la ventana a mitad" "$b $(bright)" "38 28"
 

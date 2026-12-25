@@ -50,6 +50,7 @@ FloatingWindow {
   function introText() {
     if (service && service.settingsError) return t("window.broken").arg(service.settingsError)
     if (!on) return t("window.off")
+    if (viewing !== "") return t("window.viewing").arg(viewing)
     return nowTime === "" ? t("window.empty") : t("window.intro")
   }
 
@@ -86,6 +87,35 @@ FloatingWindow {
     service.deleteSlot(time)
   }
 
+  // -------------------------------------------------------------------- ver
+  // Enseña un horario en la pantalla sin editarlo ni guardarlo; usa la misma vista previa que el editor.
+  property string viewing: ""             // la hora que se está viendo
+  function slotAt(time) {
+    for (var i = 0; i < slots.length; i++) if (slots[i].time === time) return slots[i]
+    return null
+  }
+  function pressView(time) {
+    var slot = slotAt(time)
+    if (viewing === time || !slot) { stopView(); return }
+    if (!canPreview) return
+    armed = ""
+    viewing = time
+    service.showPreview(slot.brightness, slot.temperature)
+  }
+  function stopView() {
+    if (viewing === "") return
+    viewing = ""
+    if (service) service.endPreview()
+  }
+  // Apagar el plugin o cambiar settings.json a mano mientras se ve: no se queda enseñando algo viejo.
+  onCanPreviewChanged: if (!canPreview) stopView()
+  onSlotsChanged: {
+    if (viewing === "") return
+    var slot = slotAt(viewing)
+    if (slot) service.showPreview(slot.brightness, slot.temperature)
+    else stopView()
+  }
+
   // ----------------------------------------------------------------- edición
   property var draft: null                // null = no se edita
   property string editing: ""             // la hora que tenía; "" con draft = horario nuevo
@@ -95,14 +125,14 @@ FloatingWindow {
 
   function startEdit(time) {
     if (!settings) return
-    var from = null
-    for (var i = 0; i < slots.length; i++) if (slots[i].time === time) from = slots[i]
+    var from = slotAt(time)
     if (!from) {
       // Nuevo: parte de lo que se ve ahora, así nada salta al abrirlo.
       var base = service.current ? service.current.slot : Settings.defaults().slots[3]
       from = { time: Settings.freeTime(slots, new Date()), enabled: true, brightness: base.brightness, temperature: base.temperature }
     }
     armed = ""
+    viewing = ""                          // sin endPreview: el borrador la sustituye y no hay parpadeo
     draftError = ""
     editing = time
     field = time === "" ? "time" : "brightness"
@@ -157,12 +187,13 @@ FloatingWindow {
     editing = ""
     draftError = ""
     armed = ""
+    viewing = ""
     if (service) service.endPreview()
     keys.forceActiveFocus()
   }
 
   onVisibleChanged: {
-    if (!visible) { draft = null; editing = ""; armed = ""; return }
+    if (!visible) { draft = null; editing = ""; armed = ""; viewing = ""; return }
     cursor = nowTime
     Qt.callLater(function() { keys.forceActiveFocus() })
   }
@@ -183,6 +214,7 @@ FloatingWindow {
     readonly property var host: win
     property bool fresh: false            // horario nuevo, aún sin guardar
     readonly property bool open: win.draft !== null && (fresh ? win.editing === "" : win.editing === slot.time)
+    readonly property bool viewed: !fresh && win.viewing !== "" && win.viewing === slot.time
     readonly property bool isNow: !fresh && slot.time === win.nowTime
     readonly property bool hasCursor: !fresh && win.draft === null && win.cursor === slot.time
     readonly property var shown: open ? win.draft : slot
@@ -259,6 +291,22 @@ FloatingWindow {
       }
 
       Button {
+        anchors.right: mainButton.left
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !card.fresh && win.draft === null
+        enabled: win.canPreview
+        opacity: enabled ? 1 : 0.45
+        bordered: true
+        fontFamily: win.fontFamily
+        text: card.viewed ? win.t("slot.viewStop") : win.t("slot.view")
+        foreground: card.viewed ? win.accent : win.fg
+        background: card.viewed ? win.primaryFill : "transparent"
+        onClicked: win.pressView(card.slot.time)
+      }
+
+      Button {
+        id: mainButton
         anchors.right: parent.right
         anchors.rightMargin: card.pad
         anchors.verticalCenter: parent.verticalCenter
@@ -302,10 +350,11 @@ FloatingWindow {
         else if (k === Qt.Key_Delete && win.editing !== "") win.pressDelete(win.editing)
         else return
       } else {
-        if (k === Qt.Key_Escape) { if (win.armed !== "") win.armed = ""; else win.service.closeSettings() }
+        if (k === Qt.Key_Escape) { if (win.armed !== "") win.armed = ""; else if (win.viewing !== "") win.stopView(); else win.service.closeSettings() }
         else if (step) win.moveCursor(step)
         else if (enter) { if (win.armed === "factory") win.pressFactory(); else win.activate(true) }
         else if (k === Qt.Key_Space) win.activate(false)
+        else if (k === Qt.Key_V) win.pressView(win.cursor)
         else if (k === Qt.Key_N) win.startEdit("")
         else return
       }
@@ -421,7 +470,8 @@ FloatingWindow {
               .concat(win.editing !== "" ? [{ keys: "del", hint: "hint.delete" }] : [])
               .concat([{ keys: "enter", hint: "hint.save" }, { keys: "esc", hint: "hint.cancel" }])
             : [{ keys: "↑/↓", hint: "hint.move" }, { keys: win.t("key.space"), hint: "hint.toggle" }, { keys: "enter", hint: "hint.edit" },
-               { keys: "n", hint: "hint.new" }, { keys: "esc", hint: "hint.close" }]
+               { keys: "v", hint: "hint.view" }, { keys: "n", hint: "hint.new" },
+               { keys: "esc", hint: win.viewing !== "" ? "hint.back" : "hint.close" }]
           delegate: Row {
             required property var modelData
             spacing: Style.space(4)
