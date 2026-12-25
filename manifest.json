@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "leninzapata.super-daylight",
+  "name": "Super Daylight",
+  "version": "0.1.0",
+  "author": "leninzapata",
+  "license": "MIT",
+  "description": "Set your monitor's brightness and color temperature by the hour: a list of times, each with its own values",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

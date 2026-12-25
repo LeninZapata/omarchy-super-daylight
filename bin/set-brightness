@@ -1,0 +1,19 @@
+#!/bin/bash
+# set-brightness <monitor> <percent>
+# Aplica el brillo con la orden de Omarchy y lo lee de vuelta: omarchy-brightness-display sale con 0
+# sin hacer nada si otra llamada está en curso.
+# Salidas: 0 aplicado · 3 pantalla apagada · 4 no quedó (reintentar pronto) · 5 el monitor no responde
+
+monitor=$1 percent=$2
+
+# Con la pantalla apagada ni se intenta: un fallo de DDC deja al monitor 60 s como «no disponible».
+hyprctl monitors -j | jq -e --arg m "$monitor" \
+  'any(.[]; .name == $m and .dpmsStatus and (.disabled | not))' >/dev/null || exit 3
+
+omarchy-brightness-display --no-osd --monitor "$monitor" "$percent%" >/dev/null || exit 5
+actual=$(omarchy-brightness-display --monitor "$monitor") || exit 5
+[[ $actual =~ ^[0-9]+$ ]] || exit 5
+
+# Un punto de margen: hay monitores cuyo rango no es 0-100 y redondean.
+diff=$((actual - percent))
+(( diff >= -1 && diff <= 1 )) || exit 4

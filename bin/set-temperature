@@ -1,0 +1,48 @@
+#!/bin/bash
+# set-temperature <kelvin|none>
+# Lleva hyprsunset a esa temperatura («none» = sin tinte) y no sale hasta verla quieta: recién
+# arrancado, hyprsunset pisa con su perfil lo que se le mande antes de terminar.
+# Salidas: 0 aplicado · 4 no quedó (reintentar pronto) · 5 hyprsunset no arranca
+
+want=$1
+
+ask() { hyprctl hyprsunset "$@" 2>/dev/null; }
+
+settled() {
+  if [[ $want == none ]]; then
+    [[ $(ask identity get) == true ]]
+  else
+    [[ $(ask temperature) == "$want" && $(ask identity get) == false ]]
+  fi
+}
+
+send() {
+  if [[ $want == none ]]; then
+    # Como Omarchy al apagar la luz nocturna: 6500 para que su indicador la lea como apagada.
+    ask temperature 6500 >/dev/null && ask identity >/dev/null
+  else
+    ask temperature "$want" >/dev/null
+  fi
+}
+
+if ! ask temperature >/dev/null; then
+  [[ $want == none ]] && ! omarchy-runs-hyprsunset && exit 0   # sin hyprsunset no hay tinte
+  omarchy-runs-hyprsunset || setsid uwsm-app -- hyprsunset >/dev/null 2>&1 </dev/null &
+  for _ in {1..25}; do
+    sleep 0.2
+    ask temperature >/dev/null && break
+  done
+  ask temperature >/dev/null || exit 5
+fi
+
+quiet=0
+for _ in {1..20}; do
+  if settled; then
+    (( ++quiet >= 3 )) && { omarchy-shell -q nightlight refresh; exit 0; }
+  else
+    quiet=0
+    send
+  fi
+  sleep 0.2
+done
+exit 4
