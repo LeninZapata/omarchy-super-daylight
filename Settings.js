@@ -14,19 +14,19 @@ function defaults() {
     schemaVersion: 1,
     enabled: true,
     slots: [
-      { time: "00:00", enabled: true, brightness: 15, temperature: 3300 },
-      { time: "03:00", enabled: false, brightness: 10, temperature: 2500 },
-      { time: "06:00", enabled: true, brightness: 50, temperature: 5000 },
-      { time: "09:00", enabled: true, brightness: 65, temperature: null },
-      { time: "12:00", enabled: false, brightness: 65, temperature: null },
-      { time: "15:00", enabled: false, brightness: 55, temperature: null },
-      { time: "18:00", enabled: true, brightness: 45, temperature: 5500 },
-      { time: "21:00", enabled: true, brightness: 35, temperature: 4200 },
-      { time: "22:00", enabled: true, brightness: 30, temperature: 3600 },
-      { time: "23:00", enabled: true, brightness: 20, temperature: 3300 }
+      { time: "00:00", enabled: true, brightness: 13, temperature: 4300 },
+      { time: "03:00", enabled: false, brightness: 8, temperature: 3700 },
+      { time: "06:00", enabled: true, brightness: 40, temperature: 5400 },
+      { time: "09:00", enabled: true, brightness: 50, temperature: null },
+      { time: "12:00", enabled: false, brightness: 50, temperature: null },
+      { time: "15:00", enabled: false, brightness: 43, temperature: null },
+      { time: "18:00", enabled: true, brightness: 36, temperature: 5800 },
+      { time: "21:00", enabled: true, brightness: 29, temperature: 4900 },
+      { time: "22:00", enabled: true, brightness: 21, temperature: 4500 },
+      { time: "23:00", enabled: true, brightness: 14, temperature: 4300 }
     ],
     notify: false,
-    pause: { minutes: 30, brightness: 55, temperature: null, shortcut: "SUPER + CTRL + ALT + P" }
+    pause: { minutes: 30, brightness: 43, temperature: null, shortcut: "SUPER + CTRL + ALT + P" }
   }
 }
 

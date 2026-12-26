@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 - 2026-12-26
+- [update] New factory values: 50% from 09:00, 14% at 23:00, and less warmth in the evening. The pause is now 43%. Your own list is not changed.
+
 ## 0.5.0 - 2026-12-26
 - [new] README with recordings, license and preview image.
 - [update] Brighter factory values, for a room with some light: 65% by day, 20% at 23:00. Your own list is not changed.

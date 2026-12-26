@@ -86,5 +86,5 @@ k space; sleep 0.5; check "y quitarlos" "$(sd state | jq .notify)" false
 k Down Return; shot factory; k Return; sleep 1
 check "valores de fábrica" "$(sd state | jq -c '[.slots[].time] | length')" 10
 k Down Down Down space; sleep 0.5
-check "casilla de las 00:00" "$(slot 00:00)" "[false,15,3300]"
+check "casilla de las 00:00" "$(slot 00:00)" "[false,13,4300]"
 exit $fails

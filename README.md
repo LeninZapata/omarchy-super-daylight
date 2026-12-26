@@ -6,14 +6,15 @@ Your monitor's brightness and color temperature, by the hour. You keep a list of
 18:00…), each with its own brightness and warmth, and when a time comes the screen changes by itself.
 It works with external monitors, and needs no location and no sunset.
 
-**Status: v0.5.0.** A list of up to 24 times, a live preview while you edit, a pause with its own
+**Status: v0.5.1.** A list of up to 24 times, a live preview while you edit, a pause with its own
 values and shortcut, optional notices, and a bar icon.
 
 ## See it
 
 > A screen recording captures neither the monitor's brightness nor its tint. In these recordings both
 > were added afterwards, from the values the plugin had on the screen at each moment, so the real
-> effect depends on your monitor.
+> effect depends on your monitor. They, and the pictures below, show the factory list of 0.5.0; the current
+> values are under [Settings](#settings).
 
 **The time comes, the screen changes.** Each time has its own brightness and temperature. When it
 arrives they are applied, with a notice if you want one.
@@ -114,21 +115,21 @@ The factory list is made for a room with some light. **Factory values** in the w
 
 | Time | On | Brightness | Temperature |
 |---|---|---|---|
-| 00:00 | yes | 15% | 3300 K |
-| 03:00 | no | 10% | 2500 K |
-| 06:00 | yes | 50% | 5000 K |
-| 09:00 | yes | 65% | no tint |
-| 12:00 | no | 65% | no tint |
-| 15:00 | no | 55% | no tint |
-| 18:00 | yes | 45% | 5500 K |
-| 21:00 | yes | 35% | 4200 K |
-| 22:00 | yes | 30% | 3600 K |
-| 23:00 | yes | 20% | 3300 K |
+| 00:00 | yes | 13% | 4300 K |
+| 03:00 | no | 8% | 3700 K |
+| 06:00 | yes | 40% | 5400 K |
+| 09:00 | yes | 50% | no tint |
+| 12:00 | no | 50% | no tint |
+| 15:00 | no | 43% | no tint |
+| 18:00 | yes | 36% | 5800 K |
+| 21:00 | yes | 29% | 4900 K |
+| 22:00 | yes | 21% | 4500 K |
+| 23:00 | yes | 14% | 4300 K |
 
 | Setting | Factory value | Range |
 |---|---|---|
 | Pause: duration | 30 min | 1–480 min |
-| Pause: brightness | 55% | 1–100% |
+| Pause: brightness | 43% | 1–100% |
 | Pause: temperature | no tint | 1000–6500 K or no tint |
 | Pause: shortcut | Super + Ctrl + Alt + P | Super, Ctrl or Alt, plus a key |
 | Notify changes | off | on, off |
@@ -158,7 +159,7 @@ and the file is not overwritten; the window says what is wrong.
 ```bash
 omarchy-shell leninzapata.super-daylight state                       # JSON: current time, next, pause, …
 omarchy-shell leninzapata.super-daylight setSlot 22:30 on 25 3400    # add or change a time
-omarchy-shell leninzapata.super-daylight setSlot 09:00 on 65 none    # none = no tint
+omarchy-shell leninzapata.super-daylight setSlot 09:00 on 50 none    # none = no tint
 omarchy-shell leninzapata.super-daylight removeSlot 22:30
 omarchy-shell leninzapata.super-daylight setEnabled off              # or on
 omarchy-shell leninzapata.super-daylight startPause 45               # minutes; 0 = the ones in the settings
