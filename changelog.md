@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 - 2026-12-25
+- [new] Optional notices (off by default): one on each time that comes, and when a pause starts and ends.
+- [update] Turning Super Daylight off now brings back a normal screen: the pause brightness and no tint. After that it leaves the screen alone.
+
 ## 0.3.0 - 2026-12-25
 - [new] Pause: use other values for a while (30 minutes by default), then the screen goes to the time in force at that moment.
 - [new] Shortcut to start and end the pause, SUPER + CTRL + ALT + P by default; it is never placed over another one.

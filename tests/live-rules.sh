@@ -42,8 +42,12 @@ jq -c '.session = "otra"' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
 ./reload.sh >/dev/null; sleep 8
 check "sesión nueva: aplica el vigente" "$(bright) $(hyprctl hyprsunset temperature)" "24 4200"
 
-sd setEnabled off >/dev/null; hand 41; sleep 7
-check "apagado: la pantalla no se toca" "$(bright)" 41
+sd setEnabled off >/dev/null; sleep 6
+check "apagar: pantalla normal" "$(bright) $(hyprctl hyprsunset identity get)" "$(sd state | jq .pauseSettings.brightness) true"
+hand 41; hyprctl hyprsunset temperature 5200 >/dev/null; sleep 7
+check "apagado: después no se toca" "$(bright) $(hyprctl hyprsunset temperature)" "41 5200"
+./reload.sh >/dev/null; sleep 7
+check "apagado, tras reiniciar el shell tampoco" "$(bright)" 41
 sd setEnabled on >/dev/null; sleep 6
 check "encendido: aplica el vigente" "$(bright)" 24
 

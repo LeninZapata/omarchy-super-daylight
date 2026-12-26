@@ -93,6 +93,12 @@ test('controls stay in range and the swatch is a color', () => {
   assert.match(S.tint(4321), /^#[0-9a-f]{6}$/);
 });
 
+test('notices are off unless asked for', () => {
+  assert.equal(S.parse(text({ slots: [] })).settings.notify, false);
+  assert.equal(S.parse(text({ slots: [], notify: 1 })).settings, null);
+  assert.equal(S.withNotify(S.defaults(), true).notify, true);
+});
+
 test('pause: filled in when missing, checked when present', () => {
   const slots = S.defaults().slots;
   assert.deepEqual(plain(S.parse(text({ slots })).settings.pause), plain(S.defaults().pause));

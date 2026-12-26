@@ -99,3 +99,15 @@ test('a pause survives in state.json only within the same session', () => {
   assert.equal(C.parsePause(C.serializeState(null, 'a', until), 'a', now), until);
   assert.deepEqual(plain(C.parseState(raw)), applied);
 });
+
+test('notices: one per change, none when nothing was in force before', () => {
+  assert.equal(C.notice(null, 'slot:a'), '');
+  assert.equal(C.notice('slot:a', 'slot:a'), '');
+  assert.equal(C.notice('slot:a', 'slot:b'), 'slot');
+  assert.equal(C.notice('slot:a', 'pause:x'), 'pause');
+  assert.equal(C.notice('pause:x', 'slot:a'), 'pauseOver');
+});
+
+test('turning off goes back to a normal screen', () => {
+  assert.deepEqual(plain(C.offTarget(settings)), { source: 'off', brightness: 30, temperature: null });
+});

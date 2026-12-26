@@ -28,8 +28,8 @@ k Escape; sleep 4
 check "cancelar devuelve el vigente" "$(bright) $(hyprctl hyprsunset identity get)" "28 true"
 
 sd setSlot 00:03 off 45 3000 >/dev/null; sleep 1        # apagado: también se puede ver
-for _ in $(seq 30); do k Up; done                   # al interruptor; los horarios empiezan 4 más abajo
-for _ in $(seq $((4 + $(sd state | jq '[.slots[].time] | index("00:03")')))); do k Down; done
+for _ in $(seq 30); do k Up; done                   # al interruptor; los horarios empiezan 5 más abajo
+for _ in $(seq $((5 + $(sd state | jq '[.slots[].time] | index("00:03")')))); do k Down; done
 k v; sleep 3
 check "ver un horario" "$(bright) $(hyprctl hyprsunset temperature)" "45 3000"
 check "verlo no lo cambia" "$(slot 00:03)" "[false,45,3000]"
@@ -41,7 +41,7 @@ k v; sleep 2.5; b=$(bright); sd removeSlot 00:03 >/dev/null; sleep 4
 check "quitarlo mientras se ve" "$b $(bright)" "45 28"
 ./window.sh close; sleep 0.5; ./window.sh open || exit 1
 
-for _ in $(seq 30); do k Up; done; k Down Down Down     # la fila de la pausa
+for _ in $(seq 30); do k Up; done; k Down Down Down Down     # la fila de la pausa
 k space; sleep 4; check "pausar desde la ventana" "$(bright) $(sd state | jq .pause.minutesLeft)" "30 30"
 shot paused; [[ -z $shots ]] || grim -g "1300,1040 1260x40" "$shots/bar-paused.png"
 k p; sleep 4; check "terminarla" "$(bright) $(sd state | jq .pause)" "28 null"
@@ -80,6 +80,8 @@ check "quitar, con confirmación" "$(( $(sd state | jq '.slots | length') - n0 )
 for _ in $(seq 30); do k Up; done                   # arriba del todo: el interruptor general
 k space; sleep 0.5; check "apagar todo" "$(sd state | jq .enabled)" false; shot off
 k space; sleep 0.5; check "encender todo" "$(sd state | jq .enabled)" true
+k Down space; sleep 0.5; check "avisos, desde la ventana" "$(sd state | jq .notify)" true; shot notify
+k space; sleep 0.5; check "y quitarlos" "$(sd state | jq .notify)" false
 k Down Return; shot factory; k Return; sleep 1
 check "valores de fábrica" "$(sd state | jq -c '[.slots[].time] | length')" 10
 k Down Down Down space; sleep 0.5

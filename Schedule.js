@@ -50,6 +50,18 @@ function target(settings, now, pauseUntil) {
   return { source: "slot:" + c.start, brightness: c.slot.brightness, temperature: c.slot.temperature }
 }
 
+// Lo que se aplica UNA vez al apagar el plugin: pantalla normal. El sistema no tiene un brillo por
+// defecto al que volver, así que se usa el de la pausa; «sin tinte» sí es el estado normal.
+function offTarget(settings) { return { source: "off", brightness: settings.pause.brightness, temperature: null } }
+
+// ¿Hay que avisar? `last` = lo último que mandaba (null = recién encendido o sesión nueva: no se avisa,
+// no es un cambio). "" | "slot" | "pause" | "pauseOver".
+function notice(last, source) {
+  if (last === null || last === source) return ""
+  if (source.indexOf("pause:") === 0) return "pause"
+  return last.indexOf("pause:") === 0 ? "pauseOver" : "slot"
+}
+
 // Compara lo que toca con lo último aplicado con éxito, NUNCA con la pantalla: así un cambio a mano
 // se respeta hasta el siguiente horario. Si cambió la sesión o `source`, todo queda pendiente aunque
 // los valores sean iguales.

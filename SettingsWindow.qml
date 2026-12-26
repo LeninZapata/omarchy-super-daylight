@@ -60,18 +60,19 @@ FloatingWindow {
 
   // ----------------------------------------------------------------- cursor
   // Lo que se recorre con ↑/↓: los controles de arriba, la pausa y luego los horarios.
-  readonly property var stops: ["on", "factory", "new", "pause"].concat(slots.map(function(s) { return s.time }))
+  readonly property var stops: ["on", "notify", "factory", "new", "pause"].concat(slots.map(function(s) { return s.time }))
   property string cursor: ""
   property string armed: ""               // «factory» o la hora que espera confirmación
   onCursorChanged: armed = ""
 
   function moveCursor(step) {
     var i = stops.indexOf(cursor)
-    cursor = stops[Math.max(0, Math.min(stops.length - 1, (i < 0 ? 4 : i + step)))]
+    cursor = stops[Math.max(0, Math.min(stops.length - 1, (i < 0 ? 5 : i + step)))]
   }
 
   function activate(edit) {
     if (cursor === "on") service.turnOn(!on)
+    else if (cursor === "notify") service.setNotify(!settings.notify)
     else if (cursor === "factory") pressFactory()
     else if (cursor === "new") startEdit("")
     else if (cursor === "pause" && !edit) service.togglePause()
@@ -445,6 +446,19 @@ FloatingWindow {
           anchors.rightMargin: Style.space(4)
           anchors.verticalCenter: parent.verticalCenter
           spacing: Style.space(10)
+          Words {
+            anchors.verticalCenter: parent.verticalCenter
+            text: win.t("window.notify")
+            color: win.cursor === "notify" && win.draft === null ? win.accent : win.mutedFg
+            font.bold: win.cursor === "notify" && win.draft === null
+          }
+          Check {
+            anchors.verticalCenter: parent.verticalCenter
+            win: keys.host
+            on: keys.host.settings !== null && keys.host.settings.notify
+            onToggled: keys.host.service.setNotify(!on)
+          }
+          Item { width: Style.space(14); height: 1 }
           Words {
             anchors.verticalCenter: parent.verticalCenter
             text: win.t("window.on")

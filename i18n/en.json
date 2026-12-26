@@ -10,7 +10,7 @@
   "bar.broken": "settings.json has an error: the screen is left alone",
   "window.on": "On",
   "window.intro": "Each time that is on changes the screen when it comes.",
-  "window.off": "Turned off: the screen is left alone.",
+  "window.off": "Turned off: normal screen (the pause brightness, no tint). No time is applied.",
   "window.empty": "No time is turned on: the screen is left alone.",
   "window.broken": "settings.json has an error, so nothing is applied: %1",
   "window.factory": "Factory values",
@@ -66,5 +66,8 @@
   "editor.error.invalid": "%1 cannot be used as a shortcut",
   "hint.pause": "pause/end",
   "hint.capture": "change shortcut",
+  "window.notify": "Notify changes",
+  "notify.paused": "Paused until %1: %2, %3",
+  "notify.pauseOver": "Pause over",
   "key.space": "space"
 }

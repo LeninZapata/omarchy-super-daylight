@@ -91,6 +91,8 @@ Item {
       if (root.stateLoaded) return
       root.applied = Schedule.parseState(text())
       root.pauseUntil = Schedule.parsePause(text(), root.session, Date.now())
+      // Reiniciar el shell no es un cambio: se sigue avisando desde donde estaba.
+      if (root.applied && root.applied.session === root.session && /^(slot|pause):/.test(root.applied.source)) root.lastSource = root.applied.source
       root.stateLoaded = true
       root.check()
     }
@@ -142,8 +144,7 @@ Item {
     pauseLeft = pauseUntil === null ? 0 : Schedule.minutesLeft(pauseUntil, now.getTime())
 
     if (!settings.enabled) {
-      // Apagado: se olvida lo aplicado (al encender se aplica el vigente) y la pantalla no se toca.
-      if (applied) saveApplied(null)
+      turnedOff()
       return
     }
     var goal = Schedule.target(settings, now, pauseUntil)
@@ -166,6 +167,40 @@ Item {
     }
     if (p.temperature) temperatureJob.start(goal, "")
     if (p.brightness.length > 0) brightnessJob.start(goal, p.brightness)
+    if (!p.temperature && p.brightness.length === 0 && !preview) announce(goal)
+  }
+
+  // Al apagar: pantalla normal una vez, reintentando si el monitor no responde. En cuanto queda se
+  // olvida lo aplicado, y desde ahí nada toca la pantalla hasta encender (que aplica el vigente).
+  function turnedOff() {
+    lastSource = null
+    if (!applied) return
+    if (applied.session !== session) { saveApplied(null); return }
+    var goal = Schedule.offTarget(settings), p = Schedule.pending(applied, goal, session, monitors)
+    if (p.applied !== applied) {
+      saveApplied(p.applied)
+      temperatureJob.reset()
+      brightnessJob.reset()
+      log("turned off: normal screen (" + goal.brightness + "%, no tint)")
+    }
+    if (p.temperature) temperatureJob.start(goal, "")
+    if (p.brightness.length > 0) brightnessJob.start(goal, p.brightness)
+    if (!p.temperature && p.brightness.length === 0) saveApplied(null)
+  }
+
+  // ------------------------------------------------------------------ avisos
+  // Uno por cambio, y solo cuando ya está en la pantalla: con el monitor apagado sale al encenderlo.
+  property var lastSource: null           // lo último que mandaba, sin contar la vista previa
+
+  function announce(goal) {
+    var what = Schedule.notice(lastSource, goal.source)
+    lastSource = goal.source
+    if (what === "" || !settings.notify) return
+    var bright = strings.t("value.percent").arg(Commons.I18n.formatNumber(goal.brightness))
+    var warm = goal.temperature === null ? strings.t("value.noTint") : strings.t("value.kelvin").arg(goal.temperature)
+    if (what === "pause") { notify(strings.t("notify.paused").arg(pauseEnd).arg(bright).arg(warm)); return }
+    var text = strings.t("bar.now").arg(goal.source.slice(-5)).arg(bright).arg(warm)
+    notify(what === "pauseOver" ? strings.t("notify.pauseOver") + "\n" + text : text)
   }
 
   function refreshNow(now) {
@@ -289,6 +324,8 @@ Item {
   function factorySlots() { if (settings) writeSettings(Settings.withFactorySlots(settings)) }
   function turnOn(on) { if (settings) writeSettings(Settings.withEnabled(settings, on)) }
 
+  function setNotify(on) { if (settings) writeSettings(Settings.withNotify(settings, on)) }
+
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   property bool settingsOpen: false
@@ -408,6 +445,7 @@ Item {
         shortcutProblem: root.shortcutProblem,
         preview: root.preview,
         settingsOpen: root.settingsOpen,
+        notify: s ? s.notify : false,
         errors: { temperature: temperatureJob.lastError, brightness: brightnessJob.lastError },
         slots: s ? s.slots : []
       })
@@ -434,6 +472,13 @@ Item {
 
     function openSettings(): string { root.openSettings(); return "ok" }
     function closeSettings(): string { root.closeSettings(); return "ok" }
+
+    function setNotify(on: string): string {
+      if (!root.settings) return "error: settings not loaded: " + root.settingsError
+      if (on !== "on" && on !== "off") return "error: use on or off"
+      root.setNotify(on === "on")
+      return on
+    }
 
     function setEnabled(on: string): string {
       if (!root.settings) return "error: settings not loaded: " + root.settingsError

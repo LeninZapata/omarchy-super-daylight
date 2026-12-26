@@ -10,7 +10,7 @@
   "bar.broken": "settings.json tiene un error: la pantalla no se toca",
   "window.on": "Encendido",
   "window.intro": "Cada hora encendida cambia la pantalla al llegar.",
-  "window.off": "Apagado: la pantalla no se toca.",
+  "window.off": "Apagado: pantalla normal (el brillo de la pausa, sin tinte). No se aplica ningún horario.",
   "window.empty": "Ninguna hora encendida: la pantalla no se toca.",
   "window.broken": "settings.json tiene un error y no se aplica nada: %1",
   "window.factory": "Valores de fábrica",
@@ -66,5 +66,8 @@
   "editor.error.invalid": "%1 no sirve como atajo",
   "hint.pause": "pausar/terminar",
   "hint.capture": "cambiar atajo",
+  "window.notify": "Avisar los cambios",
+  "notify.paused": "En pausa hasta las %1: %2, %3",
+  "notify.pauseOver": "Terminó la pausa",
   "key.space": "espacio"
 }

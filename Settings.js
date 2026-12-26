@@ -25,6 +25,7 @@ function defaults() {
       { time: "22:00", enabled: true, brightness: 5, temperature: 3000 },
       { time: "23:00", enabled: true, brightness: 1, temperature: 2500 }
     ],
+    notify: false,
     pause: { minutes: 30, brightness: 30, temperature: null, shortcut: "SUPER + CTRL + ALT + P" }
   }
 }
@@ -63,6 +64,7 @@ function parse(raw) {
   var out = clone(data), base = defaults()
   for (var key in base) if (out[key] === undefined) out[key] = base[key]
   if (typeof out.enabled !== "boolean") return { settings: null, error: "enabled must be true or false" }
+  if (typeof out.notify !== "boolean") return { settings: null, error: "notify must be true or false" }
   if (!Array.isArray(out.slots)) return { settings: null, error: "slots must be a list" }
   if (out.slots.length > MAX_SLOTS) return { settings: null, error: "more than " + MAX_SLOTS + " slots" }
   var seen = {}
@@ -183,6 +185,12 @@ function withoutSlot(settings, time) {
 function withEnabled(settings, on) {
   var next = clone(settings)
   next.enabled = on === true
+  return next
+}
+
+function withNotify(settings, on) {
+  var next = clone(settings)
+  next.notify = on === true
   return next
 }
 
