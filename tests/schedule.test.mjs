@@ -109,5 +109,5 @@ test('notices: one per change, none when nothing was in force before', () => {
 });
 
 test('turning off goes back to a normal screen', () => {
-  assert.deepEqual(plain(C.offTarget(settings)), { source: 'off', brightness: 30, temperature: null });
+  assert.deepEqual(plain(C.offTarget(settings)), { source: 'off', brightness: settings.pause.brightness, temperature: null });
 });

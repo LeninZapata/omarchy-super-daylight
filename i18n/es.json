@@ -16,7 +16,7 @@
   "window.factory": "Valores de fábrica",
   "window.factoryConfirm": "¿Reemplazar toda la lista?",
   "window.new": "Nueva hora",
-  "window.viewing": "Viendo cómo queda la de las %1. Al volver, se aplica lo que toca ahora.",
+  "window.viewing": "Así queda la de las %1. Al volver, se aplica lo que toca ahora.",
   "window.now": "ahora",
   "slot.view": "Ver",
   "slot.viewStop": "Volver",
@@ -66,8 +66,9 @@
   "editor.error.invalid": "%1 no sirve como atajo",
   "hint.pause": "pausar/terminar",
   "hint.capture": "cambiar atajo",
-  "window.notify": "Avisar los cambios",
+  "window.notify": "Avisar cada cambio",
   "notify.paused": "En pausa hasta las %1: %2, %3",
   "notify.pauseOver": "Terminó la pausa",
-  "key.space": "espacio"
+  "key.space": "espacio",
+  "key.delete": "supr"
 }

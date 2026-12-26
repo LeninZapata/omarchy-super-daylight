@@ -566,7 +566,7 @@ FloatingWindow {
             : win.armed !== "" ? [{ keys: "enter", hint: "hint.confirm" }, { keys: "esc", hint: "hint.cancel" }]
             : win.draft !== null
             ? [{ keys: "↑/↓", hint: "hint.move" }, { keys: "←/→", hint: "hint.change" }, { keys: "t", hint: "hint.tint" }]
-              .concat(win.editing === "pause" ? [{ keys: "c", hint: "hint.capture" }] : win.editing !== "" ? [{ keys: "del", hint: "hint.delete" }] : [])
+              .concat(win.editing === "pause" ? [{ keys: "c", hint: "hint.capture" }] : win.editing !== "" ? [{ keys: win.t("key.delete"), hint: "hint.delete" }] : [])
               .concat([{ keys: "enter", hint: "hint.save" }, { keys: "esc", hint: "hint.cancel" }])
             : [{ keys: "↑/↓", hint: "hint.move" }, { keys: win.t("key.space"), hint: "hint.toggle" }, { keys: "enter", hint: "hint.edit" },
                { keys: "v", hint: "hint.view" }, { keys: "p", hint: "hint.pause" }, { keys: "n", hint: "hint.new" },

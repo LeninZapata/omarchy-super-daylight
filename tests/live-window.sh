@@ -15,6 +15,7 @@ check() { if [[ $2 == "$3" ]]; then echo "✓ $1 ($2)"; else echo "✗ $1: sali�
 backup=$(mktemp "$CONFIG.XXXX"); cp "$CONFIG" "$backup"; before=$(bright)
 restore() { ./window.sh close; mv "$backup" "$CONFIG"; sleep 7; omarchy-brightness-display --no-osd "$before%"; echo "restaurado: $(bright)% · fallos: $fails"; }
 trap restore EXIT
+sd setNotify off >/dev/null; sleep 1          # Lenin puede tenerlos encendidos
 
 now=$(date -d '-1 minute' +%H:%M) new=$(date -d '+4 minutes' +%H:%M)
 sd setSlot "$now" on 28 none >/dev/null; sleep 4
@@ -85,5 +86,5 @@ k space; sleep 0.5; check "y quitarlos" "$(sd state | jq .notify)" false
 k Down Return; shot factory; k Return; sleep 1
 check "valores de fábrica" "$(sd state | jq -c '[.slots[].time] | length')" 10
 k Down Down Down space; sleep 0.5
-check "casilla de las 00:00" "$(slot 00:00)" "[false,9,3300]"
+check "casilla de las 00:00" "$(slot 00:00)" "[false,15,3300]"
 exit $fails

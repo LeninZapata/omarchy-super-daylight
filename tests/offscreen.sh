@@ -7,12 +7,13 @@ set -uo pipefail
 plugin=$(realpath "$(dirname "$0")/..") work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir "$work/config"
 for item in "$OMARCHY_PATH"/shell/*; do [[ $(basename "$item") == shell.qml ]] || ln -s "$item" "$work/config/"; done
-cp "$plugin/Settings.js" "$work/config/"
+cp "$plugin/Settings.js" "$plugin/tests/FakeService.qml" "$work/config/"
 cat > "$work/config/shell.qml" <<QML
 import QtQuick
 import Quickshell
 import qs.Commons
 import "Settings.js" as Settings
+import "."
 
 ShellRoot {
   id: root
@@ -35,24 +36,7 @@ ShellRoot {
   }
 
   Translations { id: strings; directory: "file://$plugin/i18n" }
-  QtObject {
-    id: fake
-    property var settings: Settings.defaults()
-    property var current: ({ slot: settings.slots[2] })
-    property bool canPreview: true
-    property var pauseUntil: null
-    property string settingsError: ""
-    property string shortcutProblem: ""
-    property int pauseLeft: 0
-    property string pauseEnd: ""
-    property var takenChords: []
-    function showPreview(b, t) {}
-    function endPreview() {}
-    function readBinds() {}
-    function closeSettings() {}
-    // Como el de verdad: ajustes nuevos, así que la lista se vuelve a crear.
-    function saveSlot(time, draft) { settings = JSON.parse(JSON.stringify(settings)); return "" }
-  }
+  FakeService { id: fake }
 
   function find(item, test) {
     if (test(item)) return item

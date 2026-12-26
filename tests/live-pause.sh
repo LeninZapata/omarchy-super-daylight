@@ -18,6 +18,7 @@ sent() { grep -A6 'string "Super Daylight"' "$notes" | grep -cE 'string "(Now|Pa
 last() { grep -E 'string "(Now|Paused|Pause over|Ahora|En pausa|Terminó)' "$notes" | tail -1 | sed 's/.*string "//; s/"$//; s/[0-9][0-9]:[0-9][0-9]/HH:MM/g'; }
 restore() { kill $monitor; rm -f "$notes"; sd endPause >/dev/null; mv "$backup" "$CONFIG"; sleep 7; omarchy-brightness-display --no-osd "$before%"; echo "restaurado: $(bright)% · fallos: $fails"; }
 trap restore EXIT
+sd setNotify off >/dev/null; sleep 1          # Lenin puede tenerlos encendidos
 
 at() { date -d "$1" +%H:%M; }
 sd setSlot "$(at '-1 minute')" on 22 4000 >/dev/null; sleep 4

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 - 2026-12-26
+- [new] README with recordings, license and preview image.
+- [update] Brighter factory values, for a room with some light: 65% by day, 20% at 23:00. Your own list is not changed.
+- [update] Clearer Spanish texts.
+
 ## 0.4.1 - 2026-12-26
 - [fix] Editing one of the last times left its controls hidden below the list; now the list scrolls so the whole editor is in view.
 - [update] New factory values: softer nights (10% at 23:00, 9% at 00:00) and slightly brighter days. Your own list is not changed.

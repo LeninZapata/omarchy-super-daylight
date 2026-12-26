@@ -69,5 +69,6 @@
   "window.notify": "Notify changes",
   "notify.paused": "Paused until %1: %2, %3",
   "notify.pauseOver": "Pause over",
-  "key.space": "space"
+  "key.space": "space",
+  "key.delete": "del"
 }
