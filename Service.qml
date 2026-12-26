@@ -8,7 +8,7 @@ import "Schedule.js" as Schedule
 import "Binds.js" as Binds
 
 // Servicio del plugin (keepLoaded): cada pocos segundos mira qué horario toca y, solo si algo cambió
-// respecto a lo último que aplicó con éxito, lo lleva a la pantalla (DATOS.md, «Reglas»).
+// respecto a lo último que aplicó con éxito, lo lleva a la pantalla.
 Item {
   id: root
 
@@ -59,7 +59,7 @@ Item {
     onFileChanged: reload()
     onLoadFailed: error => {
       if (!root.foldersReady) return
-      // Solo si de verdad falta se crea: un fallo de lectura no debe pisar la lista de Lenin.
+      // Solo si de verdad falta se crea: un fallo de lectura no debe pisar la lista del usuario.
       if (error === FileViewError.FileNotFound) root.writeSettings(Settings.defaults())
       else { root.settings = null; root.settingsError = "cannot read settings.json" }
     }

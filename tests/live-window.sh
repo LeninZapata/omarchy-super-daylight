@@ -15,7 +15,7 @@ check() { if [[ $2 == "$3" ]]; then echo "✓ $1 ($2)"; else echo "✗ $1: sali�
 backup=$(mktemp "$CONFIG.XXXX"); cp "$CONFIG" "$backup"; before=$(bright)
 restore() { ./window.sh close; mv "$backup" "$CONFIG"; sleep 7; omarchy-brightness-display --no-osd "$before%"; echo "restaurado: $(bright)% · fallos: $fails"; }
 trap restore EXIT
-sd setNotify off >/dev/null; sleep 1          # Lenin puede tenerlos encendidos
+sd setNotify off >/dev/null; sleep 1          # pueden estar encendidos
 
 now=$(date -d '-1 minute' +%H:%M) new=$(date -d '+4 minutes' +%H:%M)
 sd setSlot "$now" on 28 none >/dev/null; sleep 4

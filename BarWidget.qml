@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Icono en la barra (ESQUEMA M4.T1): clic izquierdo abre la ventana, clic derecho enciende o apaga.
+// Icono en la barra: clic izquierdo abre la ventana, clic derecho enciende o apaga.
 // Al pasar el ratón dice el horario vigente y el siguiente, o cuándo acaba la pausa. No guarda nada: todo va al servicio.
 BarWidget {
   id: root

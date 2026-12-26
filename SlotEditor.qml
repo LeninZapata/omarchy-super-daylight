@@ -4,7 +4,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Settings.js" as Settings
 
-// Controles de un horario (M4.T3). El borrador vive en la ventana (win.draft), no aquí: la lista se
+// Controles de un horario. El borrador vive en la ventana (win.draft), no aquí: la lista se
 // vuelve a crear cada vez que cambia settings.json y con ella se perdería.
 Column {
   id: editor

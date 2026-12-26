@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prueba la ventana SIN enseñarla: otra copia de quickshell, invisible, con un servicio de mentira. No toma el
-# foco, no toca la pantalla ni los ajustes: es la que se puede pasar mientras Lenin trabaja.
+# foco, no toca la pantalla ni los ajustes: es la que se puede pasar mientras alguien trabaja.
 # Comprueba que, al editar cualquier fila, sus controles quedan enteros a la vista (a varias alturas de ventana).
 # Uso: tests/offscreen.sh [captura.png]   (la captura: la última fila en edición)
 set -uo pipefail

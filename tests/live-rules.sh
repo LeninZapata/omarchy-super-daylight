@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba en vivo de las reglas (DATOS.md): consola, archivo roto, cambio a mano, reinicio del shell,
+# Prueba en vivo de las reglas: consola, archivo roto, cambio a mano, reinicio del shell,
 # sesión nueva, apagar/encender, fallo del monitor y sin tinte. Cambia la pantalla, reinicia el shell
 # dos veces y lo deja todo como estaba.
 set -uo pipefail

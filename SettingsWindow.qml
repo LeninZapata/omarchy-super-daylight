@@ -7,7 +7,7 @@ import qs.Ui
 import "Settings.js" as Settings
 import "Binds.js" as Binds
 
-// Ventana de ajustes (M4): la lista de horarios y, en la misma fila, el editor de uno (maqueta: REF-5).
+// Ventana de ajustes: la lista de horarios y, en la misma fila, el editor de uno.
 // No guarda nada por su cuenta: cada cambio va al servicio, que valida y escribe settings.json.
 FloatingWindow {
   id: win

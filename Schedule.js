@@ -1,6 +1,6 @@
 .pragma library
 
-// Qué toca ahora y qué falta por aplicar (DATOS.md, «Reglas»). Puro y con la hora siempre como
+// Qué toca ahora y qué falta por aplicar. Puro y con la hora siempre como
 // argumento: se prueba con node sin esperar al reloj (tests/schedule.test.mjs).
 
 function pad(n) { return (n < 10 ? "0" : "") + n }

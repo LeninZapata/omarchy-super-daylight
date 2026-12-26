@@ -1,6 +1,6 @@
 .pragma library
 
-// Atajo de la pausa (ESQUEMA M5.T2): se pone en caliente con `hyprctl eval`, nunca en bindings.lua, y se
+// Atajo de la pausa: se pone en caliente con `hyprctl eval`, nunca en bindings.lua, y se
 // repone tras cada recarga de Hyprland. Puro (tests/binds.test.mjs). Idea de super-mouse-gestures/Shortcut.js.
 
 var MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]

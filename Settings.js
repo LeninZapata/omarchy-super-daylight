@@ -1,6 +1,6 @@
 .pragma library
 
-// Ajustes de settings.json: valores de fábrica, rangos y cambios (DATOS.md). ES el único sitio
+// Ajustes de settings.json: valores de fábrica, rangos y cambios. ES el único sitio
 // donde viven. Puro: se prueba con node (tests/settings.test.mjs). Nada de aquí modifica lo que
 // recibe: cada cambio devuelve un objeto nuevo y conserva las claves que no conoce.
 
