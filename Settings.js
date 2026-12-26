@@ -14,16 +14,16 @@ function defaults() {
     schemaVersion: 1,
     enabled: true,
     slots: [
-      { time: "00:00", enabled: true, brightness: 1, temperature: 2500 },
+      { time: "00:00", enabled: true, brightness: 9, temperature: 3300 },
       { time: "03:00", enabled: false, brightness: 1, temperature: 2500 },
-      { time: "06:00", enabled: true, brightness: 18, temperature: 5000 },
-      { time: "09:00", enabled: true, brightness: 30, temperature: null },
+      { time: "06:00", enabled: true, brightness: 28, temperature: 5000 },
+      { time: "09:00", enabled: true, brightness: 35, temperature: null },
       { time: "12:00", enabled: false, brightness: 35, temperature: null },
       { time: "15:00", enabled: false, brightness: 30, temperature: null },
-      { time: "18:00", enabled: true, brightness: 20, temperature: 4500 },
-      { time: "21:00", enabled: true, brightness: 12, temperature: 3500 },
-      { time: "22:00", enabled: true, brightness: 5, temperature: 3000 },
-      { time: "23:00", enabled: true, brightness: 1, temperature: 2500 }
+      { time: "18:00", enabled: true, brightness: 25, temperature: 5500 },
+      { time: "21:00", enabled: true, brightness: 20, temperature: 4200 },
+      { time: "22:00", enabled: true, brightness: 15, temperature: 3600 },
+      { time: "23:00", enabled: true, brightness: 10, temperature: 3300 }
     ],
     notify: false,
     pause: { minutes: 30, brightness: 30, temperature: null, shortcut: "SUPER + CTRL + ALT + P" }

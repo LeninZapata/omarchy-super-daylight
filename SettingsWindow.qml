@@ -141,10 +141,10 @@ FloatingWindow {
     viewing = ""                          // sin endPreview: el borrador la sustituye y no hay parpadeo
     draftError = ""
     editing = time
+    if (time !== "") cursor = time        // al cerrar, la lista se queda en esta fila (con el ratón no estaba ahí)
     field = time === "" ? "time" : time === "pause" ? "minutes" : "brightness"
     draft = JSON.parse(JSON.stringify(from))
     preview()
-    if (time === "") list.contentY = 0
     keys.forceActiveFocus()
   }
 
@@ -261,9 +261,18 @@ FloatingWindow {
     onOpenChanged: if (open) Qt.callLater(reveal)
     function reveal() {
       if (!list || !card.parent || card.isPause) return   // llega tarde: la lista ya se volvió a crear
-      var y = card.mapToItem(list.contentItem, 0, 0).y, maxY = Math.max(0, list.contentHeight - list.height)
-      if (y < list.contentY) list.contentY = Math.max(0, y - Style.space(6))
-      else if (y + card.height > list.contentY + list.height) list.contentY = Math.min(maxY, y + card.height - list.height + Style.space(6))
+      var y = card.mapToItem(list.contentItem, 0, 0).y, gap = Style.space(6)
+      var bottom = y + card.height + gap - list.height
+      if (y < list.contentY) list.scrollTo(y - gap)
+      else if (bottom > list.contentY) list.scrollTo(Math.min(y - gap, bottom))   // si no cabe entera, desde arriba
+    }
+    // La lista se entera de que la fila creció un fotograma después de abrirla: bajar una sola vez se quedaba
+    // corto y los controles de las últimas filas no se veían. Solo al cambiar de tamaño: no pelea con la rueda.
+    Connections {
+      target: list
+      enabled: !card.isPause && (card.open || card.hasCursor)
+      function onContentHeightChanged() { Qt.callLater(card.reveal) }
+      function onHeightChanged() { Qt.callLater(card.reveal) }
     }
 
     Rectangle {
@@ -525,6 +534,15 @@ FloatingWindow {
         contentHeight: listCol.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        // Con movimiento, para que se vea que la lista bajó. No es un Behavior: la rueda debe ir directa.
+        function scrollTo(y) {
+          slide.stop()
+          slide.to = Math.max(0, Math.min(contentHeight - height, y))
+          if (slide.to !== contentY) slide.start()
+        }
+        onMovementStarted: slide.stop()
+        NumberAnimation { id: slide; target: list; property: "contentY"; duration: Style.duration(160); easing.type: Easing.OutCubic }
 
         Column {
           id: listCol

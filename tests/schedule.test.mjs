@@ -36,7 +36,7 @@ test('applied once, then left alone until the next slot', () => {
   const goal = C.target(settings, at(21, 7));
   const first = C.pending(null, goal, 's1', M);
   assert.deepEqual([first.temperature, plain(first.brightness)], [true, M]);
-  const done = { session: 's1', source: goal.source, temperature: 3500, brightness: { 'HDMI-A-1': 12 } };
+  const done = { session: 's1', source: goal.source, temperature: goal.temperature, brightness: { 'HDMI-A-1': goal.brightness } };
   const same = C.pending(done, C.target(settings, at(21, 40)), 's1', M);
   assert.deepEqual([same.temperature, same.brightness.length], [false, 0]);
   const later = C.pending(done, C.target(settings, at(22)), 's1', M);
@@ -45,11 +45,11 @@ test('applied once, then left alone until the next slot', () => {
 
 test('new session, equal values in a new slot, new monitor and edits are applied', () => {
   const goal = C.target(settings, at(0, 5, 26));
-  const done = { session: 's1', source: goal.source, temperature: 2500, brightness: { 'HDMI-A-1': 1 } };
+  const done = { session: 's1', source: goal.source, temperature: goal.temperature, brightness: { 'HDMI-A-1': goal.brightness } };
   assert.equal(C.pending(done, goal, 's2', M).temperature, true);
   assert.equal(C.pending({ ...done, source: 'slot:2026-12-25T23:00' }, goal, 's1', M).brightness.length, 1);
   assert.deepEqual(plain(C.pending(done, goal, 's1', ['HDMI-A-1', 'DP-1']).brightness), ['DP-1']);
-  assert.deepEqual(plain(C.pending(done, { ...goal, brightness: 9 }, 's1', M).brightness), M);
+  assert.deepEqual(plain(C.pending(done, { ...goal, brightness: goal.brightness + 1 }, 's1', M).brightness), M);
 });
 
 test('"no tint" already applied is not the same as pending', () => {

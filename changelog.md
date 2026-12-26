@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 - 2026-12-26
+- [fix] Editing one of the last times left its controls hidden below the list; now the list scrolls so the whole editor is in view.
+- [update] New factory values: softer nights (10% at 23:00, 9% at 00:00) and slightly brighter days. Your own list is not changed.
+
 ## 0.4.0 - 2026-12-25
 - [new] Optional notices (off by default): one on each time that comes, and when a pause starts and ends.
 - [update] Turning Super Daylight off now brings back a normal screen: the pause brightness and no tint. After that it leaves the screen alone.
