@@ -50,6 +50,7 @@
   "hint.confirm": "confirmar",
   "notify.pauseOff": "Super Daylight está apagado: no hay nada que pausar",
   "notify.shortcut": "El atajo de la pausa %1 no se puede usar: elige otro en los ajustes",
+  "notify.shortcutUnread": "Hyprland no respondió y el atajo de la pausa %1 no está puesto. Abre los ajustes para volver a probar.",
   "bar.paused": "En pausa: quedan %1 min, vuelve a las %2",
   "pause.name": "Pausa",
   "pause.minutes": "%1 min",

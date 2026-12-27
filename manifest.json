@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "leninzapata.super-daylight",
   "name": "Super Daylight",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "author": "leninzapata",
   "license": "MIT",
   "description": "Set your monitor's brightness and color temperature by the hour: a list of times, each with its own values",

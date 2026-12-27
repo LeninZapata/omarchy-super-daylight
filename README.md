@@ -6,7 +6,7 @@ Your monitor's brightness and color temperature, by the hour. You keep a list of
 18:00…), each with its own brightness and warmth, and when a time comes the screen changes by itself.
 It works with external monitors, and needs no location and no sunset.
 
-**Status: v0.5.1.** A list of up to 24 times, a live preview while you edit, a pause with its own
+**Status: v0.5.2.** A list of up to 24 times, a live preview while you edit, a pause with its own
 values and shortcut, optional notices, and a bar icon.
 
 ## See it
@@ -184,11 +184,13 @@ What changed in each version is in [changelog.md](changelog.md).
 ├── Schedule.js          # pure: the time in force, the next one, what is left to apply
 ├── Settings.js          # pure: factory values, ranges, validation and edits of settings.json
 ├── Binds.js             # pure: the pause shortcut
+├── BindsProbe.qml       # asks Hyprland which shortcuts are taken, with a few tries
 ├── BarWidget.qml        # the bar icon
 ├── SettingsWindow.qml   # the window: the list, the keyboard, the draft being edited
 ├── SlotEditor.qml       # the controls of one time, or of the pause
 ├── Check.qml            # a checkbox
 ├── bin/
+│   ├── read-binds       # that question, limited in time and size
 │   ├── set-brightness   # one value to one monitor, read back
 │   └── set-temperature  # one temperature, or no tint, read back
 ├── i18n/                # en.json, es.json
@@ -198,6 +200,7 @@ What changed in each version is in [changelog.md](changelog.md).
 - Unit tests: `node --test tests/*.test.mjs`
 - The window, without showing it: `tests/offscreen.sh` (layout) and `tests/views.sh en /tmp/views` (a
   picture of every view)
+- The shortcut query, against a fake Hyprland that hangs or never stops: `tests/shortcut-probe.sh`
 - `tests/live-*.sh` change your screen for a few minutes and restore it. Do not type while they run.
 - Validate the manifest: `omarchy plugin validate .`
 - After editing QML or JS, reload the shell: `omarchy restart shell`

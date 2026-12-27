@@ -1,0 +1,6 @@
+#!/bin/bash
+# read-binds
+# Los atajos de Hyprland en JSON, con límite de tiempo y de tamaño: si Hyprland no contesta o no acaba, sale
+# vacío o cortado, y quien lo lee lo toma como un fallo. Una lista de 700 atajos ocupa unos 300 KB.
+
+timeout -k 2 5 hyprctl binds -j 2>/dev/null | head -c 1048576

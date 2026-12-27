@@ -241,20 +241,33 @@ Item {
 
   // ------------------------------------------------------------------- atajo
   property string shortcutDone: ""        // la combinación ya puesta
-  property string shortcutProblem: ""     // "" | "invalid" | "noModifier" | "taken"
+  property string shortcutProblem: ""     // "" | "invalid" | "noModifier" | "taken" | "unread"
   property var takenChords: null          // las de otros; la ventana las mira al elegir una nueva
 
-  function readBinds() { if (!bindsProc.running) bindsProc.running = true }
+  function readBinds() { bindsProbe.start() }
   function applyShortcut() { if (settings && settings.pause.shortcut !== shortcutDone) readBinds() }
 
-  Process {
-    id: bindsProc
-    command: ["hyprctl", "binds", "-j"]
-    stdout: StdioCollector { onStreamFinished: root.onBinds(text) }
+  // Sin esperar respuesta, pero tampoco para siempre: un Hyprland colgado no debe ir acumulando procesos.
+  function hyprEval(lua) { Quickshell.execDetached(["timeout", "-k", "2", "5", "hyprctl", "eval", lua]) }
+
+  BindsProbe {
+    id: bindsProbe
+    script: root.script("read-binds")
+    onAnswered: taken => { root.takenChords = taken; root.placeShortcut() }
+    onMissed: root.takenChords = null
+    onGaveUp: root.shortcutUnread()
   }
-  function onBinds(text) {
-    takenChords = Binds.takenBy(text)
-    if (!takenChords) { bindsRetry.restart(); return }
+  // Sin saber qué está ocupado no se pone ninguno. Se vuelve a probar al recargar Hyprland, al guardar los
+  // ajustes o al abrir la ventana.
+  function shortcutUnread() {
+    log("hyprctl binds: no valid answer, giving up")
+    if (!settings || settings.pause.shortcut === shortcutDone) return
+    if (shortcutProblem !== "unread") notify(strings.t("notify.shortcutUnread").arg(settings.pause.shortcut))
+    shortcutProblem = "unread"
+    shortcutDone = ""
+    hyprEval(Binds.RELEASE)
+  }
+  function placeShortcut() {
     if (!settings || settings.pause.shortcut === shortcutDone) return
     var wanted = settings.pause.shortcut, why = Binds.problem(wanted, takenChords)
     if (why !== "" && why !== shortcutProblem) {
@@ -264,9 +277,8 @@ Item {
     shortcutProblem = why
     shortcutDone = wanted
     // Si no se puede poner, se suelta también la anterior: no debe quedar una que la ventana no enseña.
-    Quickshell.execDetached(["hyprctl", "eval", why ? Binds.RELEASE : Binds.bindLua(wanted)])
+    hyprEval(why ? Binds.RELEASE : Binds.bindLua(wanted))
   }
-  Timer { id: bindsRetry; interval: 3000; onTriggered: root.readBinds() }
 
   // Recargar Hyprland borra lo puesto en caliente.
   Connections {
@@ -274,7 +286,7 @@ Item {
     function onRawEvent(event) { if (event && event.name === "configreloaded") reloadTimer.restart() }
   }
   Timer { id: reloadTimer; interval: 300; onTriggered: { root.shortcutDone = ""; root.applyShortcut() } }
-  Component.onDestruction: Quickshell.execDetached(["hyprctl", "eval", Binds.RELEASE])
+  Component.onDestruction: hyprEval(Binds.RELEASE)
 
   // ----------------------------------------------------- vista previa (ventana)
   // Solo si hay un horario al que volver: con el plugin apagado o sin horas encendidas, al cerrar la
@@ -345,12 +357,12 @@ Item {
   Timer {
     id: focusTimer
     interval: 250
-    onTriggered: Quickshell.execDetached(["hyprctl", "eval",
+    onTriggered: root.hyprEval(
       'local win = nil; for _, w in ipairs(hl.get_windows()) do if w.title == "Super Daylight" then win = w end end; '
       + 'if not win then return end; local sel = "address:" .. win.address; local m = hl.get_active_monitor(); '
       + 'if m and m.width then local mw = math.floor(m.width / m.scale); local mh = math.floor(m.height / m.scale); '
       + 'hl.dispatch(hl.dsp.window.resize({ x = math.min(900, math.floor(mw * 0.92)), y = math.min(800, math.floor(mh * 0.9)), relative = false, window = sel })); '
-      + 'hl.dispatch(hl.dsp.window.center({ window = sel })) end; hl.dispatch(hl.dsp.focus({ window = sel }))'])
+      + 'hl.dispatch(hl.dsp.window.center({ window = sel })) end; hl.dispatch(hl.dsp.focus({ window = sel }))')
   }
 
   // ----------------------------------------------------------------- aplicar
@@ -376,7 +388,7 @@ Item {
         monitor = names[i]
         var value = nextGoal[what] === null ? "none" : String(nextGoal[what])
         // timeout: un bus DDC colgado no debe dejar el servicio esperando para siempre.
-        exec(["timeout", "30", root.script(script)].concat(monitor ? [monitor] : [], [value]))
+        exec(["timeout", "-k", "5", "30", root.script(script)].concat(monitor ? [monitor] : [], [value]))
         return
       }
     }

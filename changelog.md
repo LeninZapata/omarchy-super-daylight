@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 - 2026-12-26
+- [fix] Reading Hyprland's shortcuts now has a time limit (5 s), a size limit (1 MB) and 5 tries at most, each one later than the last. Before, a hung Hyprland stalled it and bad answers were retried forever.
+- [new] A notice when the pause shortcut could not be set because Hyprland did not answer. Opening the settings, saving them or reloading Hyprland tries again.
+
 ## 0.5.1 - 2026-12-26
 - [update] New factory values: 50% from 09:00, 14% at 23:00, and less warmth in the evening. The pause is now 43%. Your own list is not changed.
 

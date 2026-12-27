@@ -50,6 +50,7 @@
   "hint.confirm": "confirm",
   "notify.pauseOff": "Super Daylight is off: there is nothing to pause",
   "notify.shortcut": "The pause shortcut %1 cannot be used: choose another one in the settings",
+  "notify.shortcutUnread": "Hyprland did not answer, so the pause shortcut %1 is not set. Open the settings to try again.",
   "bar.paused": "Paused: %1 min left, back at %2",
   "pause.name": "Pause",
   "pause.minutes": "%1 min",
